@@ -40,7 +40,7 @@ No additional speech-to-text service. No API key required.
 
 ### ⭐ Enjoying this project?
 
-If this saves you a trip back to the keyboard, [give HoldToTask a star on GitHub](https://github.com/LucianWong711/HoldToTask-for-Skydive).
+If this saves you a trip back to the keyboard, [give HoldToTask a star on GitHub](https://github.com/lucianwongfm/HoldToTask-for-Skydive).
 
 Development questions or suggestions? Email me anytime at **[lucianwongfm@gmail.com](mailto:lucianwongfm@gmail.com)**.
 
@@ -64,7 +64,7 @@ The slide is an example. On a real Mac, we tested the rising cue with Calculator
 Start with a Mac where native Skydive voice already works in the ChatGPT desktop app. You’ll need an RC003, Open Voice Bridge, both BlackHole 2ch and 16ch, built-in speakers, and Apple’s command line tools. See the [tested configuration](VERIFICATION.zh-CN.md) and [full installation guide](docs/INSTALL.zh-CN.md) in Chinese.
 
 ```bash
-git clone https://github.com/LucianWong711/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
+git clone https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
 cd "$HOME/HoldToTask" &&
 bash scripts/build-app.sh
 ```

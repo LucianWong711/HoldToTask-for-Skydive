@@ -68,7 +68,7 @@ swift --version
 把源码下载到个人主文件夹的 `HoldToTask`。如果这个目录已经存在，请先检查它的来源和内容，不要覆盖。
 
 ```bash
-git clone https://github.com/LucianWong711/HoldToTask-for-Skydive.git "$HOME/HoldToTask"
+git clone https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask"
 ```
 
 下面整块一起粘贴。命令先检查是否已有同名应用，再编译、本机签名并复制到个人「应用程序」。遇到旧应用会停止。无需 `sudo`。

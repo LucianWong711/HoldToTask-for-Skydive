@@ -40,7 +40,7 @@
 
 ### ⭐ 喜欢这个项目？
 
-如果它让你少往键盘前跑了一趟，欢迎给 [HoldToTask](https://github.com/LucianWong711/HoldToTask-for-Skydive) 点个 **Star**。
+如果它让你少往键盘前跑了一趟，欢迎给 [HoldToTask](https://github.com/lucianwongfm/HoldToTask-for-Skydive) 点个 **Star**。
 
 有开发问题或改进建议，欢迎随时写信到 **[lucianwongfm@gmail.com](mailto:lucianwongfm@gmail.com)**。
 
@@ -71,7 +71,7 @@
 **第一次使用请从[完整安装教程](docs/INSTALL.zh-CN.md)开始。** 下列命令只完成源码下载和构建，适合已经装好 Apple 命令行工具的人。
 
 ```bash
-git clone https://github.com/LucianWong711/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
+git clone https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
 cd "$HOME/HoldToTask" &&
 bash scripts/build-app.sh
 ```
