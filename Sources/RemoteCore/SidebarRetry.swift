@@ -1,7 +1,7 @@
 import Foundation
 
-/// Search only. The owner of the physical hold must still validate the result
-/// on the main thread before performing the one permitted button press.
+/// Only repeat the lookup. The owner validates the physical hold on the
+/// main thread for both a one-time reveal and a one-time launch.
 public enum SidebarRetry {
     public static let wakeBudget: TimeInterval = 7
 
@@ -9,7 +9,7 @@ public enum SidebarRetry {
         until deadline: TimeInterval, waking: Bool,
         now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         sleep: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:),
-        valid: () -> Bool, search: () -> Item?, onRetry: () -> Void
+        valid: () -> Bool, search: (_ nextDelay: TimeInterval?) -> Item?, onRetry: () -> Void
     ) -> Item? {
         // Keep the quick initial checks. A restored Electron window can need
         // several more seconds to expose its sidebar. Never extend the deadline.
@@ -23,7 +23,9 @@ public enum SidebarRetry {
             guard now() + delay < deadline else { return nil }
             if delay > 0 { sleep(delay) }
             guard current() else { return nil }
-            let item = search()
+            // A reveal needs another scan. Do not offer one on the last pass.
+            let next = attempt + 1 < delays.count ? delays[attempt + 1] : nil
+            let item = search(next)
             guard current() else { return nil }
             if let item { return item }
             if waking && attempt == 0 && now() + firstRetry < deadline { onRetry() }

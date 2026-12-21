@@ -31,7 +31,9 @@ Skydive 原生语音识别           ← BlackHole 16ch
 
 [按键处理](Sources/RemoteCore/BridgeKeys.swift)筛选来自桥接程序、带预期标记且无修饰键的事件，忽略重复按下。按住语音键时还会拦截符合实测特征的原生 F5 连发。事件标记可减少误触，无法验证操作者身份。
 
-[唤醒逻辑](Sources/RemoteCore/VoiceWake.swift)同时检查按住至少 250 毫秒、[桥接日志中新增的语音流状态](Sources/RemoteCore/StreamWitness.swift)、桥接写入进程和流开始后的有效采样。满足条件后，若 Skydive 尚未运行，控制器查找已验证的 [ChatGPT 侧栏入口](Sources/HoldToTask/Sidebar.swift)。[入口查找](Sources/RemoteCore/SidebarRetry.swift)与冷启动共享 7 秒预算，初查后最多再查 8 次。松手、主页键、监听中断都会撤销未提交的查找。点击前再次核验当前按键、语音流和采样，点击只发一次，即使辅助功能调用超时也不重发。单次按住等待收音最多约 12 秒，超时后仍需检查 Skydive 是否已打开。
+[唤醒逻辑](Sources/RemoteCore/VoiceWake.swift)同时检查按住至少 250 毫秒、[桥接日志中新增的语音流状态](Sources/RemoteCore/StreamWitness.swift)、桥接写入进程和流开始后的有效采样。满足条件后，若 Skydive 尚未运行，控制器查找已验证的 [ChatGPT 侧栏入口](Sources/HoldToTask/Sidebar.swift)。[入口查找](Sources/RemoteCore/SidebarRetry.swift)与冷启动共享 7 秒预算，初查后最多再查 8 次。松手、主页键、监听中断都会撤销未提交的查找。展开侧栏与启动 Skydive 前分别核验当前按键、语音流和采样，每个动作至多发送一次。即使辅助功能调用超时也不重发。单次按住等待收音最多约 12 秒，超时后仍需检查 Skydive 是否已打开。
+
+[侧栏策略](Sources/RemoteCore/SidebarPolicy.swift)优先使用已有的启动按钮。找不到时，仅在唯一标准窗口的顶栏有明确且唯一的展开按钮、未发现侧栏或相反指令、且有时间继续查找时，尝试展开。后续只接受同一个窗口中的入口。启动请求成功后，仅当本次展开成功、该窗口中存在侧栏和唯一的收起按钮时尝试复原。不会使用全局快捷键或方向不明的菜单项。
 
 原生语音联调已开启时，按键监听失效、桥接日志跟踪中断、回环停止或持续异常会触发[自动恢复](Sources/RemoteCore/InputRecovery.swift)。控制器关闭转发并丢弃旧按键、音频和流状态。首次等待约半秒，失败后逐渐延长间隔，上限为 30 秒。恢复前检查桌面、应用身份、系统权限和虚拟设备。重建后再次从桥接日志末尾开始，必须重新按下并收到新的语音流才能唤醒。手动关闭联调会清除重试计划。
 

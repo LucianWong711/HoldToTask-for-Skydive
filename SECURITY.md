@@ -17,7 +17,7 @@ macOS 的授权范围可能大于代码实际使用范围。只给自己核对�
 | HoldToTask 权限 | 实际用途和限制 |
 | --- | --- |
 | 输入监控 | [事件监听器](Sources/RemoteCore/BridgeKeys.swift)会收到当前会话的按下和松开事件。匹配桥接发来的无修饰键 F13、F14、F15，并在按住语音键时过滤符合特征的 F5 连发。不会记录输入文本。按键标记和进程标识不能证明是谁在操作遥控器。 |
-| 辅助功能 | 寻找并操作 [ChatGPT 侧栏的 Skydive 按钮](Sources/HoldToTask/Sidebar.swift)，必要时会先打开 ChatGPT。读取 [Skydive 控件及部分静态文字](Sources/RemoteCore/CaptionProbe.swift)，判断聆听、暂停、错误和提问状态。关闭朗读后，语音控制仍需检查这些状态。 |
+| 辅助功能 | 寻找并操作 [ChatGPT 侧栏的 Skydive 按钮](Sources/HoldToTask/Sidebar.swift)，必要时会先打开 ChatGPT。控制器可以操作已核验窗口顶栏的显示、隐藏侧边栏按钮。只尝试收回本次自动展开的侧栏。读取 [Skydive 控件及部分静态文字](Sources/RemoteCore/CaptionProbe.swift)，判断聆听、暂停、错误和提问状态。关闭朗读后，语音控制仍需检查这些状态。 |
 | 麦克风 | 允许从 BlackHole 2ch 读取声音。此权限由 macOS 按应用授予，设备选择由程序执行。 |
 | [录屏与系统录音](https://support.apple.com/zh-cn/guide/mac-help/mchld6aa7d23/mac)，可选 | 仅独立字幕识别需要录屏访问。没有录屏权限仍可使用基于辅助功能的提问朗读。 |
 

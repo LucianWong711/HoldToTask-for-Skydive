@@ -1129,6 +1129,15 @@ final class Menu: NSObject, NSApplicationDelegate {
         lookup.withdraw(&control)
     }
 
+    private func heldForLaunch(_ press: Int) -> Bool {
+        guard live, appVerified, !recovery.pending, atDesktop,
+              control.press == press, control.held, control.phase == .waiting else { return false }
+        let route = AudioCheck.read(pid: nil)
+        return route.speakerReady && route.loopbackDefault && keys.voiceDown &&
+            relay.sourceActive && !relay.isOpen && stream.poll(at: now) && stream.witness.active &&
+            wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), signal: relay.signalTime)
+    }
+
     private func launch() {
         guard live, appVerified, Target.running.isEmpty, AudioCheck.read(pid: nil).loopbackDefault else {
             perform(control.launchFailed()); return
@@ -1139,7 +1148,15 @@ final class Menu: NSObject, NSApplicationDelegate {
         let request = WakeLookup()
         lookup = request
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let button = Sidebar.findForWake(cancelled: { request.cancelled }) { [weak self] in
+            let entry = Sidebar.findForWake(cancelled: { request.cancelled }, reveal: { [weak self] show in
+                DispatchQueue.main.sync {
+                    guard let self, self.lookup === request, !request.cancelled,
+                          self.launchEpoch == epoch else { return false }
+                    let opened = Sidebar.press(show, as: .show) { self.heldForLaunch(press) }
+                    if opened { self.trace("已自动展开 ChatGPT 侧栏") }
+                    return opened
+                }
+            }) { [weak self] in
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.lookup === request, !request.cancelled else { return }
                     self.report("正在重试查找 Skydive 入口 · 请保持按住")
@@ -1149,32 +1166,26 @@ final class Menu: NSObject, NSApplicationDelegate {
                 guard let self, self.lookup === request, !request.cancelled,
                       self.launchEpoch == epoch else { return }
                 self.lookup = nil
-                let route = AudioCheck.read(pid: nil)
-                guard self.live, !self.recovery.pending, self.atDesktop,
-                      self.control.press == press, self.control.held,
-                      self.control.phase == .waiting, route.speakerReady, route.loopbackDefault,
-                      self.keys.voiceDown, self.relay.sourceActive, !self.relay.isOpen,
-                      self.stream.poll(at: now), self.stream.witness.active,
-                      self.wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW),
-                                          signal: self.relay.signalTime) else {
+                guard self.heldForLaunch(press) else {
                     self.perform(self.control.launchFailed())
                     self.report("按键或音频状态已变化，未唤醒")
                     return
                 }
-                // Never repeat an AX press. An error may still mean the
-                // application received the action before the reply timed out.
-                guard let button, Sidebar.open(button, stillHeld: {
-                    self.keys.voiceDown && self.relay.sourceActive &&
-                        self.stream.poll(at: now) && self.stream.witness.active &&
-                        self.wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW),
-                                            signal: self.relay.signalTime)
+                guard let entry, Sidebar.press(entry.button, as: .launch, allowed: {
+                    self.heldForLaunch(press)
                 }) else {
                     self.perform(self.control.launchFailed())
-                    self.report("未唤醒，请展开 ChatGPT 侧栏、松开后重试")
+                    self.report("未唤醒，请检查 ChatGPT 窗口后松开重试")
                     return
                 }
                 self.wakePause.launched(press: press, at: now)
                 self.trace("已触发 ChatGPT 侧栏的 Skydive 按钮")
+                // Only undo our own successful reveal, immediately in this same transaction.
+                if let hide = entry.restore, Sidebar.press(hide, as: .hide, allowed: {
+                    self.live && self.atDesktop && self.launchEpoch == epoch && !request.cancelled
+                }) {
+                    self.trace("已恢复 ChatGPT 侧栏收起状态")
+                }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in

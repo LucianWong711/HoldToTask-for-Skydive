@@ -17,9 +17,17 @@ struct SidebarRetryTests {
                               now: { self.elapsed },
                               sleep: { self.elapsed += $0; duringWait() },
                               valid: { self.valid },
-                              search: { self.attempts += 1; return search() },
+                              search: { _ in self.attempts += 1; return search() },
                               onRetry: { self.notices += 1 })
         }
+    }
+
+    @Test func lastScanCannotRequestAnUnobservableReveal() {
+        var delays: [TimeInterval?] = []
+        let _: Int? = SidebarRetry.find(until: 7, waking: true, now: { 0 }, sleep: { _ in },
+                                        valid: { true }, search: { delays.append($0); return nil },
+                                        onRetry: {})
+        #expect(delays == [0.35, 0.6, 0.9, 0.95, 0.95, 0.95, 0.95, 0.8, nil])
     }
 
     @Test func immediateMatchDoesNotRetry() {

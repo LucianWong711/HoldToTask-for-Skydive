@@ -4,7 +4,7 @@ import RemoteCore
 
 let args = CommandLine.arguments.dropFirst()
 if args.contains("--sidebar-check") {
-    print("ChatGPT 侧栏 Skydive 按钮", Sidebar.find() == nil ? "不可用" : "可用")
+    print("ChatGPT 侧栏 Skydive 按钮", Sidebar.status())
     exit(0)
 }
 if args.contains("--check") {

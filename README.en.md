@@ -32,6 +32,7 @@ Your voice goes straight to Skydive. With read-aloud enabled, your Mac can speak
 | 🔊 Read-aloud | Hear supported questions from across the room |
 | ☰ Instant replay | Press Menu to hear the current question again |
 | 🏠 [One-button exit](assets/exit.wav) | Quit Skydive and hear two falling notes |
+| 🎙️ Wake with the sidebar closed | Hold the voice button. When HoldToTask finds the Show Sidebar button, it opens the sidebar, starts Skydive and closes the sidebar again when possible. |
 | 🔄 Automatic recovery | Reconnect the button listener after a dropout. Keep holding to retry if the Skydive button takes time to appear. |
 | ⚡ Automatic standby | Have your remote ready when you log in |
 
