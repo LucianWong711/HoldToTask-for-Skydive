@@ -31,7 +31,9 @@ Skydive 原生语音识别           ← BlackHole 16ch
 
 [按键处理](Sources/RemoteCore/BridgeKeys.swift)筛选来自桥接程序、带预期标记且无修饰键的事件，忽略重复按下。按住语音键时还会拦截符合实测特征的原生 F5 连发。事件标记可减少误触，无法验证操作者身份。
 
-[唤醒逻辑](Sources/RemoteCore/VoiceWake.swift)同时检查按住至少 250 毫秒、[桥接日志中新增的语音流状态](Sources/RemoteCore/StreamWitness.swift)、桥接写入进程和流开始后的有效采样。满足条件后，若 Skydive 尚未运行，控制器查找已验证的 [ChatGPT 侧栏入口](Sources/HoldToTask/Sidebar.swift)。单次按住等待收音最多约 12 秒，超时后仍需检查 Skydive 是否已打开。
+[唤醒逻辑](Sources/RemoteCore/VoiceWake.swift)同时检查按住至少 250 毫秒、[桥接日志中新增的语音流状态](Sources/RemoteCore/StreamWitness.swift)、桥接写入进程和流开始后的有效采样。满足条件后，若 Skydive 尚未运行，控制器查找已验证的 [ChatGPT 侧栏入口](Sources/HoldToTask/Sidebar.swift)。[入口查找](Sources/RemoteCore/SidebarRetry.swift)与冷启动共享 7 秒预算，初查后最多再查 8 次。松手、主页键、监听中断都会撤销未提交的查找。点击前再次核验当前按键、语音流和采样，点击只发一次，即使辅助功能调用超时也不重发。单次按住等待收音最多约 12 秒，超时后仍需检查 Skydive 是否已打开。
+
+原生语音联调已开启时，按键监听失效、桥接日志跟踪中断、回环停止或持续异常会触发[自动恢复](Sources/RemoteCore/InputRecovery.swift)。控制器关闭转发并丢弃旧按键、音频和流状态。首次等待约半秒，失败后逐渐延长间隔，上限为 30 秒。恢复前检查桌面、应用身份、系统权限和虚拟设备。重建后再次从桥接日志末尾开始，必须重新按下并收到新的语音流才能唤醒。手动关闭联调会清除重试计划。
 
 ## 如何判断 Skydive 正在聆听
 
@@ -59,4 +61,4 @@ Skydive 原生语音识别           ← BlackHole 16ch
 
 [退出检测](Sources/RemoteCore/Control.swift)要求已观察的进程确认终止，并在运行列表中消失至少 0.30 秒后复查。通过检查且内建扬声器可用时播放一次[下降双音](assets/exit.wav)。隐藏窗口、停止任务或松手都不会触发退出音。异常终止也可能发声，任务结果仍需另外确认。
 
-[登录启动脚本](scripts/login-standby.sh)可选。启用后，在当前用户登录时启动桥接和控制器，按[启动条件](Sources/RemoteCore/Startup.swift)检查权限和设备，不主动打开 Skydive。锁屏、休眠或失去按键监听会暂停控制。解锁后应查看菜单状态，必要时手动重新开启。
+[登录启动脚本](scripts/login-standby.sh)可选。启用后，在当前用户登录时启动桥接和控制器，按[启动条件](Sources/RemoteCore/Startup.swift)检查权限和设备，不主动打开 Skydive。锁屏或休眠会暂停控制。解锁后应查看菜单状态，必要时手动重新开启。

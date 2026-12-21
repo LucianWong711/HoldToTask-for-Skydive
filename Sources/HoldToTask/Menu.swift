@@ -52,8 +52,10 @@ final class Menu: NSObject, NSApplicationDelegate {
     private var captionTiming = CaptionTiming()
     private var overlayGeneration = 0
     private var overlayTime: TimeInterval = 0
-    private var relayStopped = false
-    private let restoreRoute = "回环已停止，请恢复设备后关闭并重新启用联调"
+    private var recovery = InputRecovery()
+    private var automaticSession = false
+    private var testedListener = false
+    private var lookup: WakeLookup?
     private var launchEpoch = 0
     private var quitEpoch = 0
     private var captionToken = 0
@@ -214,6 +216,12 @@ final class Menu: NSObject, NSApplicationDelegate {
             case .ready:
                 self.cancelStandby()
                 self.report("遥控器待命 · 按住语音键")
+                if self.traceStatus && !self.testedListener && self.control.app == nil &&
+                    Target.running.isEmpty && !self.control.held && !self.relay.isOpen &&
+                    self.keys.disableOwnTapForTest() {
+                    self.testedListener = true
+                    self.trace("实机自检 · 已停用本进程的按键监听")
+                }
             case .end:
                 self.cancelStandby()
                 if !busy && (!permitted || !self.live || !healthy) {
@@ -323,7 +331,9 @@ final class Menu: NSObject, NSApplicationDelegate {
                 relay.setOpen(false)
                 return
             }
-            if live || captions { trace("Skydive 实例核验失败"); suspend() }
+            if live {
+                if !recovery.pending { inputFailed("Skydive 实例核验失败") }
+            } else if captions { trace("Skydive 实例核验失败"); suspend() }
             mode.title = "目标不明确，暂停控制"
             return
         }
@@ -331,6 +341,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         let seen = watch.inspect(instances, terminated: tracked?.isTerminated == true, now: now)
         if seen != control.app {
             if seen == nil { tracked = nil }
+            withdrawLookup()
             launchEpoch &+= 1
             quitEpoch &+= 1
             clearPrompts()
@@ -339,7 +350,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             if seen != nil { report("已检测到 Skydive") }
         }
         mode.title = (seen == nil ? "等待 Skydive" : "Skydive 运行中")
-            + (live ? "  ·  原生语音联调" : homeOnly ? "  ·  仅主页键" : observingKeys ? "  ·  按键检测" : "")
+            + (recovery.pending ? "  ·  等待恢复" : live ? "  ·  原生语音联调" : homeOnly ? "  ·  仅主页键" : observingKeys ? "  ·  按键检测" : "")
         if speaker.busy { speaker.verifyRoute() }
         if captions && !live { readState() }
     }
@@ -356,6 +367,8 @@ final class Menu: NSObject, NSApplicationDelegate {
 
     private var fast: Timer?
     private func disableLive() {
+        recovery.reset()
+        automaticSession = false
         feedback.reset()
         useOverlay = false
         overlayItem.state = preferOverlay ? .mixed : .off
@@ -371,8 +384,8 @@ final class Menu: NSObject, NSApplicationDelegate {
         clearPrompts()
     }
     private func stopKeys() {
+        withdrawLookup()
         wake.reset(&control)
-        relayStopped = false
         keys.stop()
         observingKeys = false
         homeOnly = false
@@ -472,6 +485,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             disableLive(); report("请检查麦克风权限、桥接日志及两路回环设备"); return
         }
         live = true
+        automaticSession = automatic
         liveItem.state = .on
         fast = schedule(0.06) { [weak self] in self?.tick() }
         if (automatic || CommandLine.arguments.contains("--read-questions")) && !captions { toggleRead() }
@@ -553,6 +567,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         readState()
     }
     @objc private func quitTarget() {
+        withdrawLookup()
         feedback.reset()
         wakePause = WakePause()
         wake.reset(&control)
@@ -561,7 +576,11 @@ final class Menu: NSObject, NSApplicationDelegate {
         perform(control.quit())
     }
     private func key(_ event: BridgeKeyEvent) {
-        if event == .lost { suspend(); report("按键监听失效，请重新启用"); return }
+        if event == .lost {
+            if live { inputFailed("按键监听失效") }
+            else { suspend(); report("按键监听失效，请重新启用") }
+            return
+        }
         if homeOnly {
             if event == .quit { quitTarget() }
             return
@@ -577,11 +596,16 @@ final class Menu: NSObject, NSApplicationDelegate {
             return
         }
         guard live else { return }
+        if recovery.pending {
+            if event == .quit { quitTarget() }
+            return
+        }
         cancelStandby()
         switch event {
         case .down:
             pollTarget()
-            guard relay.isRunning else { report(restoreRoute); return }
+            guard live, !recovery.pending else { return }
+            guard relay.isRunning else { inputFailed("回环已停止"); return }
             let route = AudioCheck.read(pid: control.app?.pid)
             guard live, !control.held, appVerified, relay.healthy, route.speakerReady,
                   route.loopbackDefault || route.appUsesLoopback else {
@@ -601,10 +625,16 @@ final class Menu: NSObject, NSApplicationDelegate {
             perform(wake.down(&control, at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)))
             let n = control.press
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
-                guard let self else { return }
+                guard let self, self.control.press == n, self.control.phase == .waiting else { return }
+                if self.lookup != nil {
+                    self.withdrawLookup()
+                    self.report("唤醒等待已结束，请松开再按")
+                    return
+                }
                 self.perform(self.control.waitExpired(n))
             }
         case .up:
+            withdrawLookup()
             wakePause = WakePause()
             stream.up()
             let phase = control.phase
@@ -621,7 +651,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             }
             wake.reset(&control)
             perform(control.up())
-            if !relay.isRunning { report(restoreRoute) }
+            if !relay.isRunning { inputFailed("回环已停止") }
             else if phase == .waiting && control.app == nil { report("已松开 · 未送音") }
             else if phase != .cancelled && control.app != nil && control.quitting == nil {
                 report("送音已关闭 · 会话保留")
@@ -652,25 +682,96 @@ final class Menu: NSObject, NSApplicationDelegate {
     private var lastListening = 0.0
     private var stableInputSince: TimeInterval?
     private var lastNativeMic = -Double.infinity
-    private func tick() {
+
+    // Keep the user's live selection and caption preferences, but never the
+    // old press, a pending AX action, an open audio lease or a stream receipt.
+    private func inputFailed(_ reason: String) {
         guard live else { return }
-        // A stopped AUHAL session needs an explicit restart. Keep Home available
-        // so a route change never strands a running Skydive session.
-        guard relay.isRunning else {
-            if !relayStopped {
-                relayStopped = true
-                feedback.reset()
-                wake.reset(&control)
-                if control.held { perform(control.interrupt()) }
-                report(restoreRoute)
-            }
-            readState()
+        relay.setOpen(false)
+        recovery.lost(at: now)
+        cancelStandby()
+        stopKeys()
+        stream.close()
+        relay.stop()
+        wakePause = WakePause()
+        awaitingLatePause = false
+        interruptionPress = nil
+        endGrace = nil
+        feedback.reset()
+        clearPrompts()
+        report(reason + " · 已停止送音，正在自动恢复")
+    }
+
+    private var atDesktop: Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?["kCGSSessionOnConsoleKey"] as? Bool == true &&
+            session?["CGSSessionScreenIsLocked"] as? Bool != true &&
+            CGDisplayIsAsleep(CGMainDisplayID()) == 0
+    }
+
+    private func recoverInput() {
+        let step = recovery.step(at: now)
+        guard step != .wait else { return }
+        guard !automaticSession || (installed && directStandby) else { suspend(); return }
+        guard atDesktop else { systemPause(); return }
+        let targetSafe = control.app.map { Target.resolve($0) != nil } ?? Target.running.isEmpty
+        appVerified = Target.check
+        guard targetSafe, appVerified, AXIsProcessTrusted(), CGPreflightListenEventAccess() else {
+            keys.stop()
+            stream.close()
+            relay.stop()
+            report("等待 Skydive 实例和控制权限恢复")
             return
         }
-        guard stream.poll(at: now) else {
-            disableLive()
-            report("语音状态中断，请检查桥接程序")
+        // Home can still close an existing session while audio is unavailable.
+        guard keys.start() else {
+            stream.close()
+            relay.stop()
+            report("等待按键监听恢复")
             return
+        }
+        let route = AudioCheck.read(pid: control.app?.pid)
+        guard Target.bridge, route.speakerReady, route.loopbackDefault || route.appUsesLoopback,
+              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+              AudioRelay.routeAvailable else {
+            stream.close()
+            relay.stop()
+            report("等待桥接、音频通路和麦克风权限恢复")
+            return
+        }
+        switch step {
+        case .reconnect:
+            if stream.begin(), relay.start() {
+                recovery.started(at: now)
+                report("监听已重建，正在核对音频通道")
+                return
+            }
+        case .verify:
+            // Seek to EOF again. No receipt from the recovery window can
+            // qualify a later hold, even if the user pressed during startup.
+            if relay.isRunning, relay.healthy, !relay.isOpen, stream.begin() {
+                recovery.reset()
+                report("遥控器监听已恢复 · 请重新按住语音键")
+                return
+            }
+        case .wait: return
+        }
+        stream.close()
+        relay.stop()
+        report("正在等待桥接与虚拟音频稳定")
+    }
+
+    private func tick() {
+        guard live else { return }
+        if recovery.pending { recoverInput(); return }
+        guard relay.isRunning else { inputFailed("回环已停止"); return }
+        if recovery.stalled(healthy: relay.healthy, at: now) {
+            inputFailed("回环长时间无响应"); return
+        }
+        guard stream.poll(at: now) else { inputFailed("语音状态监听中断"); return }
+        if lookup != nil && (!stream.witness.active || !relay.sourceActive) {
+            withdrawLookup()
+            report("语音流已断开，请松开再按")
         }
         if control.phase == .waiting {
             let signal = relay.signalTime
@@ -1021,6 +1122,13 @@ final class Menu: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func withdrawLookup() {
+        guard let lookup else { return }
+        self.lookup = nil
+        launchEpoch &+= 1
+        lookup.withdraw(&control)
+    }
+
     private func launch() {
         guard live, appVerified, Target.running.isEmpty, AudioCheck.read(pid: nil).loopbackDefault else {
             perform(control.launchFailed()); return
@@ -1028,14 +1136,39 @@ final class Menu: NSObject, NSApplicationDelegate {
         launchEpoch &+= 1
         let epoch = launchEpoch
         let press = control.press
+        let request = WakeLookup()
+        lookup = request
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let button = Sidebar.findForWake()
+            let button = Sidebar.findForWake(cancelled: { request.cancelled }) { [weak self] in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.lookup === request, !request.cancelled else { return }
+                    self.report("正在重试查找 Skydive 入口 · 请保持按住")
+                }
+            }
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.launchEpoch == epoch else { return }
-                guard self.live, self.control.press == press, self.control.held,
-                      self.control.phase == .waiting, self.relay.sourceActive,
+                guard let self, self.lookup === request, !request.cancelled,
+                      self.launchEpoch == epoch else { return }
+                self.lookup = nil
+                let route = AudioCheck.read(pid: nil)
+                guard self.live, !self.recovery.pending, self.atDesktop,
+                      self.control.press == press, self.control.held,
+                      self.control.phase == .waiting, route.speakerReady, route.loopbackDefault,
+                      self.keys.voiceDown, self.relay.sourceActive, !self.relay.isOpen,
                       self.stream.poll(at: now), self.stream.witness.active,
-                      AudioCheck.read(pid: nil).loopbackDefault, let button, Sidebar.open(button) else {
+                      self.wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW),
+                                          signal: self.relay.signalTime) else {
+                    self.perform(self.control.launchFailed())
+                    self.report("按键或音频状态已变化，未唤醒")
+                    return
+                }
+                // Never repeat an AX press. An error may still mean the
+                // application received the action before the reply timed out.
+                guard let button, Sidebar.open(button, stillHeld: {
+                    self.keys.voiceDown && self.relay.sourceActive &&
+                        self.stream.poll(at: now) && self.stream.witness.active &&
+                        self.wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW),
+                                            signal: self.relay.signalTime)
+                }) else {
                     self.perform(self.control.launchFailed())
                     self.report("未唤醒，请展开 ChatGPT 侧栏、松开后重试")
                     return

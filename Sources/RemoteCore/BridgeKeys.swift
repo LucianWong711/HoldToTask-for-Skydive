@@ -23,6 +23,7 @@ struct BridgeKeyState {
 
     private var pressed: Set<Key> = []
     private(set) var owner: pid_t?
+    var voiceDown: Bool { pressed.contains(.voice) }
 
     // In OVB's shared mode macOS repeats the remote's native F5 after the
     // mapped F13 down. Only inspect a key code for this narrow repeat case.
@@ -76,6 +77,15 @@ public final class BridgeKeys {
         AXIsProcessTrusted() && CGPreflightListenEventAccess()
     }
 
+    /// Key delivery to Menu is asynchronous. Check the tap's own state too,
+    /// so a queued release or lost listener wins over a late AX reply.
+    public var voiceDown: Bool {
+        precondition(Thread.isMainThread)
+        guard let port, CFMachPortIsValid(port), CGEvent.tapIsEnabled(tap: port),
+              state.voiceDown, let owner = state.owner else { return false }
+        return sender(owner) == BridgeKeyState.bundleID
+    }
+
     @discardableResult
     public func start() -> Bool {
         precondition(Thread.isMainThread)
@@ -113,6 +123,17 @@ public final class BridgeKeys {
     public func stop() {
         precondition(Thread.isMainThread)
         tearDown()
+    }
+
+    /// Exercise the actual watchdog on this instance's own tap. Never post
+    /// a key event or affect another listener. Only available in field tests.
+    public func disableOwnTapForTest() -> Bool {
+        precondition(Thread.isMainThread)
+        let args = CommandLine.arguments
+        guard args.contains("--field-trace"), args.contains("--test-listener-loss"),
+              let port, state.owner == nil, CGEvent.tapIsEnabled(tap: port) else { return false }
+        CGEvent.tapEnable(tap: port, enable: false)
+        return !CGEvent.tapIsEnabled(tap: port)
     }
 
     private func tearDown() {
