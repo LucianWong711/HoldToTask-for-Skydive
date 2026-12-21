@@ -49,6 +49,6 @@ swift scripts/configure-bridge.swift --self-test
 ## 发布前检查
 
 - 用 `git diff --check` 和 `git diff --cached --check` 检查文本。确保未提交构建产物、真实诊断资料或第三方安装包。
-- `python3 scripts/make-exit.py` 可重建短退出音。若调整音效，请复听并同步更新打包脚本里的音频指纹。
+- `python3 scripts/make-complete.py` 和 `python3 scripts/make-exit.py` 可分别重建上行完成音和下行退出音。若调整音效，请复听并同步更新打包脚本里的音频指纹。
 - `python3 scripts/source-preview.py` 按明确清单生成本地预览包 `dist/HoldToTask-source-preview.zip`。新增源码、测试或文档时同步更新清单并检查压缩包内容。脚本只做有限的敏感信息检查，不会上传。
 - 在拉取请求中写清用户能观察到的变化、测试命令、实际结果、未验证项和回退方法。贡献的原创部分随项目按照 [MIT](LICENSE) 许可发布。

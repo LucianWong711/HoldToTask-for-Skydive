@@ -64,10 +64,11 @@ final class Speaker: NSObject, AVAudioPlayerDelegate {
     }
 
     // Render on device to memory so speech and cues use the same output guard.
-    func ask(_ text: String) {
+    func ask(_ text: String, end: ((Bool) -> Void)? = nil) {
         cancel()
+        self.end = end
         guard text.count <= 60, let voice = AVSpeechSynthesisVoice(language: "zh-CN"),
-              AudioCheck.read(pid: nil).speakerReady else { return }
+              AudioCheck.read(pid: nil).speakerReady else { finish(false); return }
         let engine = AVSpeechSynthesizer()
         synth = engine
         let id = generation
@@ -84,7 +85,7 @@ final class Speaker: NSObject, AVAudioPlayerDelegate {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self, self.generation == id, self.synth != nil else { return }
-            self.cancel()
+            self.finish(false)
         }
     }
 }

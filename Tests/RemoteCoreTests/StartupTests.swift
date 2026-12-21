@@ -32,4 +32,28 @@ struct StartupTests {
         #expect(Startup.step(expired: true, permitted: true, busy: false, active: false, healthy: false) == .end)
         #expect(Startup.step(expired: false, permitted: false, busy: false, active: true, healthy: true) == .end)
     }
+    @Test func systemReturnRequiresPriorLiveSessionAndDesktop() {
+        var value = StandbyReturn()
+        for (opt, eligible, ready) in [(false,true,true), (true,false,true), (true,true,false)] {
+            value.pause(optedIn: opt, eligible: eligible, ready: ready)
+            #expect(!value.pending)
+        }
+        value.pause(optedIn: true, eligible: true, ready: true)
+        value.pause(optedIn: true, eligible: true, ready: false)
+        #expect(value.takeIfReady(optedIn: true, atDesktop: false, idle: true) == false)
+        #expect(value.takeIfReady(optedIn: true, atDesktop: true, idle: true) == true)
+        #expect(value.takeIfReady(optedIn: true, atDesktop: true, idle: true) == false)
+    }
+
+    @Test func cancelledOrBusySessionNeverRestartsOnWake() {
+        var value = StandbyReturn()
+        value.pause(optedIn: true, eligible: true, ready: true)
+        value.cancel()
+        #expect(value.takeIfReady(optedIn: true, atDesktop: true, idle: true) == false)
+        for (opt,idle) in [(false,true),(true,false)] {
+            value.pause(optedIn: true, eligible: true, ready: true)
+            #expect(value.takeIfReady(optedIn: opt, atDesktop: true, idle: idle) == false)
+            #expect(!value.pending)
+        }
+    }
 }

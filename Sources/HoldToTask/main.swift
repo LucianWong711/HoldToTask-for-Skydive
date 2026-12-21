@@ -16,12 +16,14 @@ if args.contains("--check") {
     print("桥接程序", Target.bridge ? "运行中" : "未运行")
     print("权限（当前进程） · 辅助功能", AXIsProcessTrusted(), "· 输入监控", CGPreflightListenEventAccess(),
           "· 音频", AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
-    guard let clip = try? AVAudioFile(forReading: Speaker.url("exit")) else {
-        print("退出音读取失败")
-        exit(1)
+    for (name,label) in [("complete","任务完成音"),("exit","退出音")] {
+        guard let clip = try? AVAudioFile(forReading: Speaker.url(name)) else {
+            print(label, "读取失败")
+            exit(1)
+        }
+        let seconds = Double(clip.length) / clip.processingFormat.sampleRate
+        print(label, String(format: "%.2f 秒", seconds))
     }
-    let seconds = Double(clip.length) / clip.processingFormat.sampleRate
-    print("退出音", String(format: "%.2f 秒", seconds))
     exit(0)
 }
 if args.contains("--simulate") {

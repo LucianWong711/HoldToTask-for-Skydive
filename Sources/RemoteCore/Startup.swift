@@ -20,3 +20,22 @@ public enum Startup: Equatable {
         return healthy ? .ready : .retry
     }
 }
+
+
+/// Re-arm only after a system suspension of an opted-in standby session.
+/// A manual stop, a busy session or an invalid installation cancels this intent.
+public struct StandbyReturn {
+    public private(set) var pending = false
+    public init() {}
+    public mutating func pause(optedIn: Bool, eligible: Bool, ready: Bool) {
+        pending = optedIn && eligible && (pending || ready)
+    }
+    public mutating func cancel() { pending = false }
+    public mutating func takeIfReady(optedIn: Bool, atDesktop: Bool, idle: Bool) -> Bool {
+        guard pending else { return false }
+        guard optedIn, idle else { pending = false; return false }
+        guard atDesktop else { return false }
+        pending = false
+        return true
+    }
+}

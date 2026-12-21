@@ -14,6 +14,8 @@ final class Menu: NSObject, NSApplicationDelegate {
     private let accessItem = NSMenuItem()
     private var setupTask: Timer?
     private var standbyTask: Timer?
+    private var standbyReturn = StandbyReturn()
+    private var installed = false
     private let status = NSMenuItem()
     private let mode = NSMenuItem()
     private let check = NSMenuItem()
@@ -30,6 +32,9 @@ final class Menu: NSObject, NSApplicationDelegate {
     private let relay = AudioRelay()
     private let stream = StreamTail()
     private var questions = PromptQueue()
+    private var feedback = TaskFeedback()
+    private var endGrace: TimeInterval?
+    private var completionSound = false
     private var reading = false
     private var pendingReplay = false
     private var activePrompt: String?
@@ -44,7 +49,7 @@ final class Menu: NSObject, NSApplicationDelegate {
     private var useOverlay = false
     private var overlayTask: Task<Void, Never>?
     private var overlayID: CGWindowID?
-    private var overlaySince: TimeInterval = 0
+    private var captionTiming = CaptionTiming()
     private var overlayGeneration = 0
     private var overlayTime: TimeInterval = 0
     private var relayStopped = false
@@ -78,6 +83,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         add("正在检查环境", nil, mode)
         add("", nil, check)
         menu.addItem(.separator())
+        add("试听任务完成音", #selector(previewComplete))
         add("试听退出音", #selector(previewExit))
         add("刷新环境检查", #selector(refresh))
         menu.addItem(.separator())
@@ -89,7 +95,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         add("重读当前提问", #selector(replay))
         add("唤醒时恢复套餐内语音", #selector(toggleResume), resumeItem)
         resumeItem.state = resumeEnabled ? .on : .off
-        add("识别独立字幕层中的简单问题…", #selector(toggleOverlay), overlayItem)
+        add("识别独立字幕中的提问和完成提示…", #selector(toggleOverlay), overlayItem)
         overlayItem.state = preferOverlay ? .mixed : .off
         menu.addItem(.separator())
         add("退出 Skydive", #selector(quitTarget))
@@ -102,17 +108,24 @@ final class Menu: NSObject, NSApplicationDelegate {
         }
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
                      NSWorkspace.screensDidSleepNotification] {
-            observe(workspace, name) { [weak self] in self?.suspend() }
+            observe(workspace, name) { [weak self] in self?.systemPause() }
         }
         observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")) {
-            [weak self] in self?.suspend()
+            [weak self] in self?.systemPause()
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            observe(workspace, name) { [weak self] in self?.desktopReturned() }
+        }
+        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) {
+            [weak self] in self?.desktopReturned()
         }
         schedule(0.55) { [weak self] in self?.pollTarget() }
         trace("辅助功能 \(AXIsProcessTrusted()) · 输入监控 \(CGPreflightListenEventAccess()) · 麦克风 \(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)")
         trace("唤醒恢复 \(resumeEnabled) · 独立字幕偏好 \(preferOverlay)")
         if preferOverlay { trace("独立窗口权限 \(CGPreflightScreenCaptureAccess())") }
         let path = Bundle.main.bundleURL.resolvingSymlinksInPath().path
-        let installed = [NSHomeDirectory() + "/Applications/HoldToTask.app",
+        installed = [NSHomeDirectory() + "/Applications/HoldToTask.app",
                          "/Applications/HoldToTask.app"].contains(path)
         switch Startup.select(arguments: CommandLine.arguments, installed: installed, optedIn: directStandby) {
         case .menuCheck:
@@ -134,7 +147,41 @@ final class Menu: NSObject, NSApplicationDelegate {
         return domain?["DirectStandbyEnabled"] as? Bool == true
     }
 
+    private func systemPause() {
+        var intent = standbyReturn
+        intent.pause(optedIn: installed && directStandby,
+                     eligible: control.app == nil && !control.held && control.quitting == nil
+                        && !homeOnly && !observingKeys && setupTask == nil && Target.running.isEmpty,
+                     ready: live || standbyTask != nil)
+        suspend()
+        standbyReturn = intent
+        if intent.pending { trace("系统暂停 · 等待返回桌面") }
+    }
+
+    private func desktopReturned() {
+        guard standbyReturn.pending else { return }
+        // The screen may light before the user is unlocked. Recheck the GUI
+        // session, the saved choice and our own mode after the transition.
+        for wait in [0.5, 2.0, 5.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self, self.standbyReturn.pending else { return }
+                let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+                let active = session?["kCGSSessionOnConsoleKey"] as? Bool == true
+                    && session?["CGSSessionScreenIsLocked"] as? Bool != true
+                    && CGDisplayIsAsleep(CGMainDisplayID()) == 0
+                let idle = !self.live && !self.observingKeys && !self.homeOnly && !self.control.held
+                    && self.standbyTask == nil && self.setupTask == nil && self.control.app == nil
+                    && Target.running.isEmpty
+                let optedIn = self.installed && self.directStandby
+                guard self.standbyReturn.takeIfReady(optedIn: optedIn, atDesktop: active, idle: idle) else { return }
+                self.trace("返回桌面 · 重新检查待命条件")
+                self.beginStandby()
+            }
+        }
+    }
+
     private func cancelStandby() {
+        standbyReturn.cancel()
         standbyTask?.invalidate()
         standbyTask = nil
     }
@@ -145,8 +192,8 @@ final class Menu: NSObject, NSApplicationDelegate {
             guard let self, self.standbyTask === timer else { timer.invalidate(); return }
             guard self.directStandby else { self.cancelStandby(); return }
             let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-            if session?["CGSSessionScreenIsLocked"] as? Bool == true {
-                self.suspend()
+            if session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+                self.systemPause()
                 return
             }
             let permitted = session?["kCGSSessionOnConsoleKey"] as? Bool == true
@@ -267,7 +314,16 @@ final class Menu: NSObject, NSApplicationDelegate {
         let list = Target.running
         let instances = list.compactMap(Target.instance)
         guard appVerified, instances.count == list.count, instances.count <= 1 else {
-            if live || captions { suspend() }
+            // A terminating signed process can lose its code handle just
+            // before Workspace drops it. Keep the gate closed; do not grant
+            // the disappearing target any new action or infer termination.
+            if appVerified, let closing = control.quitting, let tracked,
+               list.count == 1, list.first == tracked, instances.isEmpty,
+               closing.pid == tracked.processIdentifier, closing.launch == tracked.launchDate {
+                relay.setOpen(false)
+                return
+            }
+            if live || captions { trace("Skydive 实例核验失败"); suspend() }
             mode.title = "目标不明确，暂停控制"
             return
         }
@@ -278,6 +334,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             launchEpoch &+= 1
             quitEpoch &+= 1
             clearPrompts()
+            feedback.reset()
             perform(control.observe(seen))
             if seen != nil { report("已检测到 Skydive") }
         }
@@ -286,6 +343,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         if speaker.busy { speaker.verifyRoute() }
         if captions && !live { readState() }
     }
+    @objc private func previewComplete() { preview("complete") }
     @objc private func previewExit() { preview("exit") }
     private func preview(_ name: String) {
         guard !live, !control.held, control.app == nil, Target.running.isEmpty else {
@@ -298,6 +356,7 @@ final class Menu: NSObject, NSApplicationDelegate {
 
     private var fast: Timer?
     private func disableLive() {
+        feedback.reset()
         useOverlay = false
         overlayItem.state = preferOverlay ? .mixed : .off
         fast?.invalidate()
@@ -328,6 +387,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         overlayTask = nil
         overlayID = nil
         overlayTime = 0
+        captionTiming = CaptionTiming()
     }
     private func clearPrompts() {
         resetOverlay()
@@ -391,7 +451,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             控制器只把本轮声音转给 BlackHole 16ch，其他使用 16ch 输入的应用也可能听到。
             按住语音键将唤醒 Skydive 并可能使用额度。主页键会退出 Skydive。
             \(resumeEnabled ? "唤醒时遇到可核实的套餐余量暂停，将尝试恢复一次语音。" : "语音暂停时需手动恢复。")
-            \(preferOverlay ? "已选独立字幕识别。松手后在本机识别 Skydive 独立透明窗口的简单选择题。" : "独立字幕识别默认关闭。")
+            \(preferOverlay ? "已选独立字幕识别。松手后在本机识别 Skydive 独立透明窗口中的提问与完成提示。" : "独立字幕识别默认关闭。")
             需辅助功能、输入监控及麦克风权限。只读取桥接日志新增的语音状态，数据不保存。
             """
             alert.addButton(withTitle: "启用联调")
@@ -441,7 +501,8 @@ final class Menu: NSObject, NSApplicationDelegate {
     }
     @objc private func toggleOverlay() {
         if useOverlay || preferOverlay {
-            if activePrompt != nil { speaker.cancel() }
+            if !completionSound && !quittingSound { speaker.cancel() }
+            feedback.invalidate()
             useOverlay = false
             preferOverlay = false
             UserDefaults.standard.set(false, forKey: "ReadOverlayOnVoice")
@@ -452,7 +513,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         }
         let alert = NSAlert()
         alert.messageText = "只识别 Skydive 的独立透明字幕层？"
-        alert.informativeText = "需要 macOS 屏幕录制权限。仅在松手后检查匹配的 Skydive 窗口，不读取桌面和其他应用，不保存图片或文字。只朗读能确认的简单选择题。"
+        alert.informativeText = "需要 macOS 屏幕录制权限。仅在松手后检查匹配的 Skydive 窗口，不读取桌面和其他应用，不保存图片或文字。可朗读已核验的常见问题，在明确的任务回执出现时提示。"
         alert.addButton(withTitle: "随语音控制开启")
         alert.addButton(withTitle: "取消")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -467,13 +528,14 @@ final class Menu: NSObject, NSApplicationDelegate {
     }
     @objc private func toggleRead() {
         guard !captions else {
+            feedback.invalidate()
             captions = false
             useOverlay = false
             preferOverlay = false
             UserDefaults.standard.set(false, forKey: "ReadOverlayOnVoice")
             overlayItem.state = preferOverlay ? .mixed : .off
             readItem.state = .off
-            if activePrompt != nil { speaker.cancel() }
+            if !completionSound && !quittingSound { speaker.cancel() }
             clearPrompts()
             report("提问朗读已关闭")
             return
@@ -491,6 +553,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         readState()
     }
     @objc private func quitTarget() {
+        feedback.reset()
         wakePause = WakePause()
         wake.reset(&control)
         pollTarget()
@@ -529,6 +592,9 @@ final class Menu: NSObject, NSApplicationDelegate {
             stableInputSince = nil
             lastNativeMic = -.infinity
             lastListening = -.infinity
+            feedback.invalidate()
+            endGrace = nil
+            completionSound = false
             stream.down(at: now)
             clearPrompts()
             report("请持续按住，正在核验遥控器语音流")
@@ -542,6 +608,12 @@ final class Menu: NSObject, NSApplicationDelegate {
             wakePause = WakePause()
             stream.up()
             let phase = control.phase
+            if let target = control.app, phase == .talking ||
+                (phase == .cancelled && interruptionPress == control.press && now <= (endGrace ?? 0)) {
+                feedback.released(target, press: control.press, at: now)
+                trace("本轮已松手，核验任务回执")
+            } else { feedback.invalidate() }
+            endGrace = nil
             if phase == .cancelled && interruptionPress == control.press {
                 speaker.cancel()
                 interruptionPress = nil
@@ -566,6 +638,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         // The Bluetooth STOP receipt can precede the keyboard release.
         // Close immediately, but allow that release to cancel the warning.
         interruptionPress = press
+        endGrace = now + 0.45
         report("语音流已结束 · 送音已关闭")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             guard let self, self.live, self.control.press == press, self.control.held,
@@ -586,6 +659,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         guard relay.isRunning else {
             if !relayStopped {
                 relayStopped = true
+                feedback.reset()
                 wake.reset(&control)
                 if control.held { perform(control.interrupt()) }
                 report(restoreRoute)
@@ -660,7 +734,7 @@ final class Menu: NSObject, NSApplicationDelegate {
     private func readState() {
         guard !reading, control.quitting == nil, let target = control.app, !quittingSound,
               (live && (control.phase == .waiting || control.phase == .talking))
-                || (captions && !control.held) else { return }
+                || ((captions || live) && !control.held && !completionSound) else { return }
         let delay = control.held ? (control.phase == .waiting ? 0.075 : 0.16) : 0.45
         guard now - lastCapture >= delay else { return }
         lastCapture = now
@@ -760,22 +834,51 @@ final class Menu: NSObject, NSApplicationDelegate {
             }
             return
         }
-        guard captions, !control.held, !quittingSound else { return }
-        if live, useOverlay, let id = snapshot.overlayID, snapshot.prompt == CaptionProbe.reminder,
+        guard !control.held, !quittingSound, !completionSound, !relay.isOpen else { return }
+        if !snapshot.readable && !snapshot.blocked && Target.resolve(target)?.isHidden == false {
+            // A transient AX tree rebuild must not clip a verified sentence.
+            _ = feedback.observe(.uncertain, target: target, press: press, at: now)
+            pendingReplay = false
+            questions.clear()
+            resetOverlay()
+            return
+        }
+        if !snapshot.readable || snapshot.blocked || !snapshot.listening || !snapshot.nativeLauncher {
+            if snapshot.blocked || (snapshot.readable && !snapshot.listening) { feedback.invalidate() }
+            else { _ = feedback.observe(.uncertain, target: target, press: press, at: now) }
+        }
+        if snapshot.prompt != nil && !snapshot.overlayOnly {
+            feedback.invalidate()
+        }
+        if live, snapshot.nativeLauncher, snapshot.listening, !snapshot.blocked,
+           snapshot.overlayID == nil, snapshot.prompt == nil, let receipt = snapshot.receipt {
+            if overlayID != nil { clearPrompts() }
+            consume(receipt, target: target)
+            return
+        }
+        if snapshot.overlayID == nil && snapshot.nativeLauncher && snapshot.listening && !snapshot.blocked {
+            _ = feedback.observe(snapshot.prompt != nil ? .attention : nil, target: target, press: press, at: now)
+        }
+        guard captions else { return }
+        if live, useOverlay, let id = snapshot.overlayID, snapshot.overlayOnly,
            snapshot.nativeLauncher && snapshot.listening && !snapshot.blocked && !relay.isOpen {
             checkOverlay(id, target: target)
             return
         }
+        let ended = snapshot.nativeLauncher && snapshot.listening && !snapshot.blocked && snapshot.prompt == nil
         if overlayID != nil {
-            if activePrompt != nil { speaker.cancel() }
+            if !ended || activePrompt == CaptionProbe.reminder { speaker.cancel() }
             clearPrompts()
         }
-        present(snapshot.prompt)
+        if snapshot.blocked && activePrompt != snapshot.prompt { speaker.cancel() }
+        present(snapshot.prompt, allowFinish: ended)
     }
 
-    private func present(_ prompt: String?) {
+    private func present(_ prompt: String?, allowFinish: Bool = false) {
         if let activePrompt, prompt != activePrompt {
-            speaker.cancel()
+            // A verified utterance can outlast its subtitle. A new press, a
+            // changed question or a blocker still cancels playback immediately.
+            if !allowFinish || activePrompt == CaptionProbe.reminder { speaker.cancel() }
             self.activePrompt = nil
         }
         let line = questions.update(prompt, now: now, muted: false, replay: pendingReplay)
@@ -783,9 +886,11 @@ final class Menu: NSObject, NSApplicationDelegate {
         if let line {
             trace(line == CaptionProbe.voiceFailureReminder ? "请求语音启动失败提醒" :
                 line == CaptionProbe.reminder ? "请求回屏提醒" :
-                line == CaptionProbe.resumeReminder ? "请求暂停提醒" : "请求朗读简单问题")
+                line == CaptionProbe.resumeReminder ? "请求暂停提醒" : "请求朗读已核验的提问")
             activePrompt = line
-            speaker.ask(line)
+            speaker.ask(line) { [weak self] played in
+                self?.trace(played ? "语音提示已播完" : "未能朗读，请检查内建扬声器")
+            }
         }
     }
 
@@ -804,21 +909,21 @@ final class Menu: NSObject, NSApplicationDelegate {
 
     private func checkOverlay(_ id: CGWindowID, target: Instance) {
         if overlayID != id {
-            if activePrompt != nil { speaker.cancel() }
+            if activePrompt != nil && overlayID != nil { speaker.cancel() }
             let replay = pendingReplay
             clearPrompts()
             pendingReplay = replay
             overlayID = id
-            overlaySince = now
         }
         guard overlayTask == nil else {
-            if now - overlaySince > 3, activePrompt == nil { present(CaptionProbe.reminder) }
+            if now - overlayTime > 2, activePrompt == nil,
+               captionTiming.needsReminder(for: .uncertain, at: now) { present(CaptionProbe.reminder) }
             return
         }
         let generation = overlayGeneration
         overlayTime = now
         overlayTask = Task.detached(priority: .utility) { [weak self] in
-            let choice = await OverlayReader.choice(for: target, expectedID: id)
+            let choice = await OverlayReader.response(for: target, expectedID: id)
             guard !Task.isCancelled else { return }
             let latest = CaptionProbe.read(pid: target.pid)
             await MainActor.run { [weak self] in
@@ -826,12 +931,47 @@ final class Menu: NSObject, NSApplicationDelegate {
                 self.overlayTask = nil
                 guard self.useOverlay, self.captions, !self.control.held, self.control.quitting == nil,
                       !self.relay.isOpen, self.control.app == target, Target.resolve(target) != nil,
-                      latest.overlayID == id, latest.nativeLauncher, !latest.blocked,
-                      latest.prompt == CaptionProbe.reminder, now - self.overlayTime < 2 else { return }
-                if let choice { self.present(choice) }
-                else if now - self.overlaySince > 1.35 { self.present(CaptionProbe.reminder) }
-                else { self.present(nil) }
+                      latest.overlayID == id, latest.nativeLauncher, latest.listening, !latest.blocked,
+                      latest.overlayOnly, now - self.overlayTime >= 0 else { return }
+                let value = now - self.overlayTime < 2 ? (choice ?? .uncertain) : .uncertain
+                self.consume(latest.verifiedOverlayResponse(value), target: target)
             }
+        }
+    }
+
+    private func consume(_ response: CaptionMeaning, target: Instance) {
+        guard live, control.app == target, !control.held, control.quitting == nil, !relay.isOpen,
+              !quittingSound, !completionSound, Target.resolve(target) != nil else { return }
+        let time = now
+        if !pendingReplay, feedback.isTrailingQuestion(response, target: target, press: control.press, at: time) {
+            _ = feedback.observe(.uncertain, target: target, press: control.press, at: time)
+            return
+        }
+        let play = feedback.observe(response, target: target, press: control.press, at: time)
+        let needsReminder = captionTiming.needsReminder(for: response, at: time)
+        switch response {
+        case .question(let question):
+            present(question)
+        case .completed:
+            present(nil)
+            guard play else { return }
+            captionTiming.completed()
+            completionSound = true
+            trace("核实本轮完成回执 · 请求上行双音")
+            speaker.play("complete") { [weak self] played in
+                self?.completionSound = false
+                self?.report(played ? "Skydive 已给出任务结果 · 完成音已播完" : "未能播放完成音，请检查内建扬声器")
+            }
+        case .empty:
+            present(nil, allowFinish: true)
+        case .progress:
+            present(nil)
+        case .attention:
+            present(CaptionProbe.reminder)
+        case .uncertain:
+            if activePrompt != nil && speaker.busy { return }
+            if needsReminder { present(CaptionProbe.reminder) }
+            else if activePrompt == nil { present(nil) }
         }
     }
 
@@ -841,6 +981,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             case .closeGate:
                 relay.setOpen(false)
             case .cancelAudio:
+                completionSound = false
                 speaker.cancel()
                 activePrompt = nil
                 quittingSound = false
@@ -869,7 +1010,10 @@ final class Menu: NSObject, NSApplicationDelegate {
                     return
                 }
                 relay.setOpen(true)
-                if relay.isOpen { report("正在送音 · 松开结束") }
+                if relay.isOpen, let target = control.app {
+                    feedback.began(target, press: n)
+                    report("正在送音 · 松开结束")
+                }
                 else { perform(control.interrupt()); report("无法打开转发，请检查设备") }
             case .alert(let text):
                 report(text)

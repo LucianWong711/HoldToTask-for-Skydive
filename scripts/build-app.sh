@@ -9,7 +9,7 @@ dest="dist/HoldToTask.app/Contents"
 mkdir -p "$dest/MacOS" "$dest/Resources"
 cp Resources/Info.plist "$dest/Info.plist"
 install -m 755 "$bin" "$dest/MacOS/HoldToTask"
-cp assets/exit.wav "$dest/Resources/exit.wav"
+cp assets/exit.wav assets/complete.wav "$dest/Resources/"
 # An incremental build may still contain the former wake-up cue.
 if [[ -f "$dest/Resources/ready.wav" || -L "$dest/Resources/ready.wav" ]]; then
     /bin/unlink "$dest/Resources/ready.wav"

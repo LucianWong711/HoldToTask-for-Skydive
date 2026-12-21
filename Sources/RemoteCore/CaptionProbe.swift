@@ -12,6 +12,19 @@ public struct CaptionSnapshot: Equatable, Sendable {
     public var nativeLauncher = false
     public var overlayID: CGWindowID?
     public var includedPause = false
+    public var receipt: CaptionMeaning?
+    // With a verified overlay, cross-check any AX receipt against that layer.
+    public var overlayOnly = false
+
+    public func verifiedOverlayResponse(_ response: CaptionMeaning) -> CaptionMeaning {
+        guard nativeLauncher, listening, !blocked, overlayID != nil, overlayOnly else { return .uncertain }
+        guard let receipt else { return response }
+        switch response {
+        case .question, .attention: return response
+        case .completed: return receipt == response ? response : .uncertain
+        default: return .uncertain
+        }
+    }
 
     public init(listening: Bool = false, blocked: Bool = false, prompt: String? = nil, readable: Bool = false) {
         self.listening = listening
@@ -42,7 +55,8 @@ public enum CaptionProbe {
             guard result.nativeLauncher && !result.blocked && result.listening else { return blocked }
             if let overlay = reader.overlayID {
                 result.overlayID = overlay
-                result.prompt = result.prompt ?? reminder
+                result.overlayOnly = result.prompt == nil
+                if result.overlayOnly && result.receipt == nil { result.prompt = reminder }
             }
         }
         result.includedPause = reader.includedMic(panels) != nil
@@ -166,16 +180,22 @@ public enum CaptionProbe {
                 prompt: speech(for: panel.labels), readable: true
             )
             result.nativeLauncher = native && result.listening
+            if panels.count == 1, result.nativeLauncher, result.prompt == nil, let word = onlyReceipt(panel.labels) {
+                result.receipt = word
+            }
         }
         return result
     }
 
-    // Positive vocabulary for low-risk layout/colour choices. Never pass
-    // arbitrary captured text through a blacklist to the loudspeaker.
-    private static let choices = [
-        #"(?:你|您)?(?:想要?|希望|要)?(?:使用|用|选|选择|换成|改成)?(?:红|橙|黄|绿|蓝|紫|黑|白|灰|粉)色还是(?:红|橙|黄|绿|蓝|紫|黑|白|灰|粉)色呢?[？?]"#,
-        #"(?:你|您)?(?:想|希望|要)?(?:把|将)?(?:图表|图片|标题|文字)?(?:放在|放到|移到)(?:第[一二三四五六七八九十]页|左边|右边|上方|下方)还是(?:第[一二三四五六七八九十]页|左边|右边|上方|下方)呢?[？?]"#
-    ]
+    // AX never combines a result with unrelated text, inputs or a second window.
+    private static func onlyReceipt(_ labels: [String]) -> CaptionMeaning? {
+        let values = Set(labels).subtracting(["", "Control computer", "控制电脑", "控制计算机",
+            "Listening", "正在聆听", "Usage"])
+        guard values.count == 1, let text = values.first, text.utf8.count <= 192 else { return nil }
+        let response = CaptionMeaning.response(text)
+        guard case .completed = response else { return nil }
+        return response
+    }
 
     static func speech(for labels: [String]) -> String? {
         let requests = Set(labels.filter { text in
@@ -187,10 +207,9 @@ public enum CaptionProbe {
                     "action required"].contains { line.contains($0) }
         })
         guard !requests.isEmpty else { return nil }
-        guard requests.count == 1, let text = requests.first, text.utf8.count <= 144,
-              choices.contains(where: { text.range(of: #"\A"# + $0 + #"\z"#, options: .regularExpression) != nil })
-        else { return reminder }
-        return text
+        guard requests.count == 1, let text = requests.first,
+              let safe = SpokenQuestion.read(text) else { return reminder }
+        return safe
     }
 }
 

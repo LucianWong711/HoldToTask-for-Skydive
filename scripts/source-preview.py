@@ -15,6 +15,7 @@ paths = [Path(x) for x in (
     "LICENSE",
     "Package.swift",
     "README.md",
+    "README.en.md",
     "Resources/Info.plist",
     "SECURITY.md",
     "Sources/HoldToTask/Menu.swift",
@@ -30,7 +31,9 @@ paths = [Path(x) for x in (
     "Sources/RemoteCore/Control.swift",
     "Sources/RemoteCore/LauncherSurfaces.swift",
     "Sources/RemoteCore/OverlayChoice.swift",
+    "Sources/RemoteCore/SpokenQuestion.swift",
     "Sources/RemoteCore/Startup.swift",
+    "Sources/RemoteCore/TaskFeedback.swift",
     "Sources/RemoteCore/StreamWitness.swift",
     "Sources/RemoteCore/VoiceWake.swift",
     "Sources/RemoteCore/WakePause.swift",
@@ -42,12 +45,15 @@ paths = [Path(x) for x in (
     "Tests/RemoteCoreTests/ControlTests.swift",
     "Tests/RemoteCoreTests/LauncherSurfaceTests.swift",
     "Tests/RemoteCoreTests/OverlayChoiceTests.swift",
+    "Tests/RemoteCoreTests/SpokenQuestionTests.swift",
     "Tests/RemoteCoreTests/StartupTests.swift",
+    "Tests/RemoteCoreTests/TaskFeedbackTests.swift",
     "Tests/RemoteCoreTests/StreamTests.swift",
     "Tests/RemoteCoreTests/VoiceWakeTests.swift",
     "Tests/RemoteCoreTests/WakePauseTests.swift",
     "Tests/RemoteCoreTests/WorkspaceTests.swift",
     "VERIFICATION.zh-CN.md",
+    "assets/complete.wav",
     "assets/exit.wav",
     "docs/INSTALL.zh-CN.md",
     "docs/USAGE.zh-CN.md",
@@ -55,6 +61,7 @@ paths = [Path(x) for x in (
     "scripts/build-app.sh",
     "scripts/configure-bridge.swift",
     "scripts/login-standby.sh",
+    "scripts/make-complete.py",
     "scripts/make-exit.py",
     "scripts/source-preview.py",
     "scripts/start.command",
@@ -62,14 +69,17 @@ paths = [Path(x) for x in (
 exit_sha256 = "63c2514a90ac5a6ccf495ba2f630ae869009358ce8ca15f524f34240340adb4b"
 
 sensitive = re.compile(rb"[/]Users/[^/\s]+/|/var/folders/[a-z0-9]{2}/|-----BEGIN [A-Z ]*PRIVATE KEY|(?:[a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}|gh[pousr]_[a-zA-Z0-9]{25,}")
+chimes = {Path("assets/exit.wav"): exit_sha256,
+          Path("assets/complete.wav"): "5a4d2a6dba0d3462c4f7b8c2493f6e499bdb8aa7ad0f013286be6fc76fe9c1a9"}
+
 def checked(path):
     file = root / path
     if file.resolve() != file or not file.is_file() or file.stat().st_size > 500000:
         raise ValueError(f"Unexpected source path: {path}")
     data = file.read_bytes()
-    if path == Path("assets/exit.wav"):
-        if sha256(data).hexdigest() != exit_sha256:
-            raise ValueError("Review the exit chime before packaging")
+    if path in chimes:
+        if sha256(data).hexdigest() != chimes[path]:
+            raise ValueError(f"Review the cue before packaging: {path}")
     else:
         data.decode("utf-8")
         if sensitive.search(data):

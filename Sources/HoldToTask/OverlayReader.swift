@@ -16,7 +16,7 @@ enum OverlayReader {
         }
     }
 
-    static func choice(for target: Instance, expectedID: CGWindowID) async -> String? {
+    static func response(for target: Instance, expectedID: CGWindowID) async -> CaptionMeaning? {
         guard #available(macOS 14.2, *) else { return nil }
         let bounds = CGDisplayBounds(CGMainDisplayID())
         guard (320...16384).contains(bounds.width), (200...16384).contains(bounds.height),
@@ -82,7 +82,49 @@ enum OverlayReader {
         }
     }
 
-    private static func recognize(_ image: CGImage) -> String? {
+    // A persistent window with no glyphs can span multiple requests. Only an
+    // unambiguously transparent surface can retire the previous receipt.
+    private static func blank(_ image: CGImage) -> Bool {
+        guard let canvas = bitmap(width: 320, height: 180), let data = canvas.data else { return false }
+        let rect = CGRect(x: 0, y: 0, width: 320, height: 180)
+        canvas.clear(rect)
+        canvas.interpolationQuality = .high
+        canvas.draw(image, in: rect)
+        return withExtendedLifetime(canvas) {
+            let pixels = data.assumingMemoryBound(to: UInt8.self)
+            for i in stride(from: 3, to: 320 * 180 * 4, by: 4) where pixels[i] >= 16 { return false }
+            return true
+        }
+    }
+
+    static func recognize(_ image: CGImage) -> CaptionMeaning? {
+        guard let first = lines(in: image) else { return nil }
+        if first.isEmpty { return blank(image) ? .empty : .uncertain }
+        let direct = OverlayChoice.classify(first)
+        guard direct == .uncertain, !Task.isCancelled,
+              first.contains(where: { $0.confidence < 0.95 }),
+              first.allSatisfy({ $0.confidence >= 0.3 && $0.box.minY >= 0.01 }),
+              let second = resizedLines(image, percent: 80) else { return direct }
+        let joint = OverlayChoice.confirmed(first, by: second)
+        guard joint == .uncertain, !Task.isCancelled, first.count == 1, second.count == 1,
+              OverlayChoice.canRetryReceipt(first, second),
+              let third = resizedLines(image, percent: 75) else { return joint }
+        return OverlayChoice.confirmReceipt(first, second, by: third)
+    }
+
+    private static func resizedLines(_ image: CGImage, percent: Int) -> [SubtitleLine]? {
+        guard let canvas = bitmap(width: image.width * percent / 100, height: image.height * percent / 100)
+        else { return nil }
+        let area = CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height)
+        canvas.setFillColor(CGColor(gray: 0, alpha: 1))
+        canvas.fill(area)
+        canvas.interpolationQuality = .high
+        canvas.draw(image, in: area)
+        guard !Task.isCancelled, let rendered = canvas.makeImage() else { return nil }
+        return lines(in: rendered)
+    }
+
+    private static func lines(in image: CGImage) -> [SubtitleLine]? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans", "en-US"]
@@ -91,9 +133,13 @@ enum OverlayReader {
         do {
             try VNImageRequestHandler(cgImage: image).perform([request])
         } catch { return nil }
-        guard let lines = request.results, lines.count == 1, let line = lines.first,
-              let best = line.topCandidates(1).first else { return nil }
-        return OverlayChoice.read(best.string, confidence: best.confidence,
-                                  box: line.boundingBox, observations: lines.count)
+        guard let results = request.results else { return nil }
+        guard results.count <= 3 else { return nil }
+        var lines = [SubtitleLine]()
+        for result in results {
+            guard let best = result.topCandidates(1).first else { return nil }
+            lines.append(SubtitleLine(best.string, confidence: best.confidence, box: result.boundingBox))
+        }
+        return lines
     }
 }
