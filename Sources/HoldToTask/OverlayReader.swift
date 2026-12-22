@@ -16,7 +16,7 @@ enum OverlayReader {
         }
     }
 
-    static func response(for target: Instance, expectedID: CGWindowID) async -> CaptionMeaning? {
+    static func response(for target: Instance, expectedID: CGWindowID) async -> CaptionFrame? {
         guard #available(macOS 14.2, *) else { return nil }
         let bounds = CGDisplayBounds(CGMainDisplayID())
         guard (320...16384).contains(bounds.width), (200...16384).contains(bounds.height),
@@ -97,19 +97,23 @@ enum OverlayReader {
         }
     }
 
-    static func recognize(_ image: CGImage) -> CaptionMeaning? {
+    static func recognize(_ image: CGImage) -> CaptionFrame? {
         guard let first = lines(in: image) else { return nil }
-        if first.isEmpty { return blank(image) ? .empty : .uncertain }
-        let direct = OverlayChoice.classify(first)
-        guard direct == .uncertain, !Task.isCancelled,
+        if first.isEmpty { return blank(image) ? CaptionFrame(.empty) : .uncertain }
+        let direct = OverlayChoice.frame(first)
+        guard !Task.isCancelled,
               first.contains(where: { $0.confidence < 0.95 }),
               first.allSatisfy({ $0.confidence >= 0.3 && $0.box.minY >= 0.01 }),
               let second = resizedLines(image, percent: 80) else { return direct }
-        let joint = OverlayChoice.confirmed(first, by: second)
+        let joint = OverlayChoice.confirmedFrame(first, by: second)
+        if joint == .uncertain, !Task.isCancelled, OverlayChoice.canRetryWords(first, second),
+           let third = resizedLines(image, percent: 95) {
+            return OverlayChoice.resolveWords(first, second, by: third)
+        }
         guard joint == .uncertain, !Task.isCancelled, first.count == 1, second.count == 1,
               OverlayChoice.canRetryReceipt(first, second),
               let third = resizedLines(image, percent: 75) else { return joint }
-        return OverlayChoice.confirmReceipt(first, second, by: third)
+        return OverlayChoice.receiptFrame(first, second, by: third)
     }
 
     private static func resizedLines(_ image: CGImage, percent: Int) -> [SubtitleLine]? {
@@ -134,7 +138,7 @@ enum OverlayReader {
             try VNImageRequestHandler(cgImage: image).perform([request])
         } catch { return nil }
         guard let results = request.results else { return nil }
-        guard results.count <= 3 else { return nil }
+        guard results.count <= OverlayChoice.maximumLines else { return nil }
         var lines = [SubtitleLine]()
         for result in results {
             guard let best = result.topCandidates(1).first else { return nil }

@@ -137,39 +137,31 @@ struct TaskFeedbackTests {
         #expect(CaptionProbe.evaluate([panel([q])]).prompt == q)
     }
 
-    @Test func noReminderForBubbleTransitionsOrForTheTailOfAResult() {
-        var timing = CaptionTiming()
-        let series: [(Double, CaptionMeaning)] = [
-            (1.61,.uncertain), (2.37,.uncertain), (3.19,.uncertain),
-            (3.96,done), (4.71,done)
-        ]
+    @Test func noSpokenFallbackDuringBubbleTransitionsOrPersistentAmbiguity() {
+        var voice = ReplyQueue()
+        voice.release(target, press: 1, at: 1)
         var v = ready()
         var count = 0
-        for (time, value) in series {
-            #expect(timing.needsReminder(for: value, at: time) == false)
-            if v.observe(value, target: target, press: 1, at: time) {
-                count += 1
-                timing.completed()
-            }
+        for time in 2...30 {
+            let value: CaptionMeaning = (4...5).contains(time) ? done : (time == 18 ? .attention : .uncertain)
+            if v.observe(value, target: target, press: 1, at: Double(time)) { count += 1 }
+            #expect(voice.observe(CaptionFrame(value), target: target, press: 1, at: Double(time)) == nil)
+            #expect(CaptionFrame(value, words: CaptionProbe.reminder).words == nil)
         }
         #expect(count == 1)
-        for second in 5...17 {
-            #expect(timing.needsReminder(for: .uncertain, at: Double(second)) == false)
-        }
-        #expect(timing.needsReminder(for: .attention, at: 18) == true)
     }
 
-    @Test func persistentUnknownStillRemindsAndGapsRestartTheWait() {
-        var timing = CaptionTiming()
-        for n in 0...16 { #expect(timing.needsReminder(for: .empty, at: Double(n)) == false) }
-        for n in [17.0,18.0,19.0,22.0,23.0,24.0,25.0] {
-            #expect(timing.needsReminder(for: .uncertain, at: n) == false)
-        }
-        #expect(timing.needsReminder(for: .uncertain, at: 25.5) == true)
-        #expect(timing.needsReminder(for: .progress, at: 26) == false)
-        #expect(timing.needsReminder(for: .uncertain, at: 27) == false)
-        #expect(timing.needsReminder(for: .question("你想喝咖啡还是茶？"), at: 28) == false)
-        #expect(timing.needsReminder(for: .uncertain, at: 29) == false)
+    @Test func unreadableAndDisagreeingFramesDoNotSpeak() {
+        var frame = CaptionSnapshot(listening: true, readable: true)
+        frame.nativeLauncher = true
+        frame.overlayID = 9
+        frame.overlayOnly = true
+        let text = CaptionFrame(.uncertain, words: "上海今天晴朗。")
+        #expect(frame.verifiedOverlayFrame(text).words != nil)
+        frame.receipt = done
+        #expect(frame.verifiedOverlayFrame(text).words == nil)
+        frame.blocked = true
+        #expect(frame.verifiedOverlayFrame(CaptionFrame(done, words: "结果是42。")).words == nil)
     }
 
     @Test func sameReceiptAfterAnEmptyOverlayRingsAgainButAnOCRFailureDoesNot() {

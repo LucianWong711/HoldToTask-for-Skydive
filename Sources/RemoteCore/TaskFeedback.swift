@@ -1,7 +1,7 @@
 import Foundation
 
-/// Only a validated question may be routed to speech. A completion is a
-/// local, ephemeral comparison token; the response itself never leaves here.
+/// Classification for chimes and state. A completion is a comparison token.
+/// CaptionFrame validates speech separately from this classification.
 public enum CaptionMeaning: Equatable, Sendable {
     case question(String)
     case completed(Int)
@@ -147,31 +147,5 @@ public struct TaskFeedback {
         guard time - since >= 0.28 else { return false }
         invalidate()
         return true
-    }
-}
-
-/// The subtitle bubble can animate for several frames. Count only consecutive
-/// undecodable frames. A quiet layer is not a request for user intervention.
-public struct CaptionTiming {
-    private var unknownSince: TimeInterval?
-    private var lastSample: TimeInterval?
-    private var finished = false
-    public init() {}
-
-    public mutating func completed() { finished = true }
-
-    public mutating func needsReminder(for value: CaptionMeaning, at now: TimeInterval) -> Bool {
-        defer { lastSample = now }
-        guard value == .uncertain else {
-            unknownSince = nil
-            if value == .attention { return true }
-            return false
-        }
-        guard !finished else { return false }
-        guard let start = unknownSince, let lastSample, now >= lastSample, now - lastSample <= 2.5 else {
-            unknownSince = now
-            return false
-        }
-        return now - start >= 3.2
     }
 }

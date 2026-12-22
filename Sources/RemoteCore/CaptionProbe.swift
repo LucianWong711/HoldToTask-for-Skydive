@@ -13,17 +13,27 @@ public struct CaptionSnapshot: Equatable, Sendable {
     public var overlayID: CGWindowID?
     public var includedPause = false
     public var receipt: CaptionMeaning?
+    public private(set) var receiptWords: String?
+
+    public func verifiedOverlayFrame(_ frame: CaptionFrame) -> CaptionFrame {
+        guard nativeLauncher, listening, !blocked, overlayID != nil, overlayOnly else { return .uncertain }
+        if let receipt, receipt != frame.meaning {
+            // The AX receipt and the overlay may belong to different frames.
+            if case .question = frame.meaning { return frame }
+            return frame.meaning == .attention ? CaptionFrame(.attention) : .uncertain
+        }
+        return frame
+    }
+
+    mutating func setReceipt(_ frame: CaptionFrame) {
+        receipt = frame.meaning
+        receiptWords = frame.words
+    }
     // With a verified overlay, cross-check any AX receipt against that layer.
     public var overlayOnly = false
 
     public func verifiedOverlayResponse(_ response: CaptionMeaning) -> CaptionMeaning {
-        guard nativeLauncher, listening, !blocked, overlayID != nil, overlayOnly else { return .uncertain }
-        guard let receipt else { return response }
-        switch response {
-        case .question, .attention: return response
-        case .completed: return receipt == response ? response : .uncertain
-        default: return .uncertain
-        }
+        verifiedOverlayFrame(CaptionFrame(response)).meaning
     }
 
     public init(listening: Bool = false, blocked: Bool = false, prompt: String? = nil, readable: Bool = false) {
@@ -56,7 +66,6 @@ public enum CaptionProbe {
             if let overlay = reader.overlayID {
                 result.overlayID = overlay
                 result.overlayOnly = result.prompt == nil
-                if result.overlayOnly && result.receipt == nil { result.prompt = reminder }
             }
         }
         result.includedPause = reader.includedMic(panels) != nil
@@ -181,20 +190,20 @@ public enum CaptionProbe {
             )
             result.nativeLauncher = native && result.listening
             if panels.count == 1, result.nativeLauncher, result.prompt == nil, let word = onlyReceipt(panel.labels) {
-                result.receipt = word
+                result.setReceipt(word)
             }
         }
         return result
     }
 
     // AX never combines a result with unrelated text, inputs or a second window.
-    private static func onlyReceipt(_ labels: [String]) -> CaptionMeaning? {
+    private static func onlyReceipt(_ labels: [String]) -> CaptionFrame? {
         let values = Set(labels).subtracting(["", "Control computer", "控制电脑", "控制计算机",
             "Listening", "正在聆听", "Usage"])
         guard values.count == 1, let text = values.first, text.utf8.count <= 192 else { return nil }
         let response = CaptionMeaning.response(text)
         guard case .completed = response else { return nil }
-        return response
+        return CaptionFrame(response, words: text)
     }
 
     static func speech(for labels: [String]) -> String? {

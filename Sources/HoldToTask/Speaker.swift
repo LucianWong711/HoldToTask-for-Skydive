@@ -67,7 +67,8 @@ final class Speaker: NSObject, AVAudioPlayerDelegate {
     func ask(_ text: String, end: ((Bool) -> Void)? = nil) {
         cancel()
         self.end = end
-        guard text.count <= 60, let voice = AVSpeechSynthesisVoice(language: "zh-CN"),
+        guard !text.isEmpty, text.count <= 480, text != CaptionProbe.reminder,
+              let voice = AVSpeechSynthesisVoice(language: "zh-CN"),
               AudioCheck.read(pid: nil).speakerReady else { finish(false); return }
         let engine = AVSpeechSynthesizer()
         synth = engine
@@ -83,7 +84,7 @@ final class Speaker: NSObject, AVAudioPlayerDelegate {
                 self.start(try? AVAudioPlayer(data: data))
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             guard let self, self.generation == id, self.synth != nil else { return }
             self.finish(false)
         }
@@ -112,7 +113,7 @@ private final class SpeechBuffer {
         }
         let frequency = UInt32(b.format.sampleRate)
         guard b.format.channelCount == 1, frequency > 0, rate == 0 || rate == frequency,
-              pcm.count + Int(b.frameLength) * 2 <= 2_000_000 else { done = true; return nil }
+              pcm.count + Int(b.frameLength) * 2 <= 24_000_000 else { done = true; return nil }
         rate = frequency
         if let p = b.int16ChannelData?[0] {
             pcm.append(Data(bytes: p, count: Int(b.frameLength) * 2))
