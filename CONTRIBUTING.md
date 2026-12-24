@@ -50,6 +50,17 @@ If the toolchain reports a missing XCTest module or Testing macro plugin, first 
 
 For changes involving Bluetooth hardware, speakers, screen capture or login behavior, record what you tested using the [field checklist (in Chinese)](FIELD-TEST.zh-CN.md). Get the user’s consent before any test that may use their allowance or change their preferences.
 
+### Build and check the Apple silicon installer
+
+On a Mac with Apple silicon, run these commands from the repository root.
+
+```bash
+bash scripts/build-installer.sh
+bash scripts/check-installer.sh
+```
+
+Keep installer changes in [Installer](Installer). For changes to the download or setup flow, check missing tools, existing settings, repeat installation and independent rollback. Use isolated fixtures for writes. Report any live Mac tests separately. The DMG must exclude third-party binaries. Label ad hoc builds clearly and link to the [source build](docs/INSTALL.en.md#source) if macOS blocks the app.
+
 ## Before release
 
 - Lead with English in the [project README](README.md), repository description and release notes. Keep the [Simplified Chinese overview](README.zh-CN.md) one click away. Update both languages together when setup or usage changes.
@@ -109,6 +120,17 @@ swift scripts/configure-bridge.swift --self-test
 ```
 
 涉及真实蓝牙、扬声器、录屏或登录行为的改动，请按[复测清单](FIELD-TEST.zh-CN.md)记录覆盖范围。请先征得使用者同意再运行涉及额度或修改偏好的测试。
+
+### 构建和检查 Apple 芯片安装包
+
+在 Apple 芯片 Mac 的仓库根目录依次执行。
+
+```bash
+bash scripts/build-installer.sh
+bash scripts/check-installer.sh
+```
+
+安装器改动放在 [Installer](Installer)。调整下载或配置流程时，检查缺少组件、已有配置、重复安装及各项独立还原。写入测试请使用隔离环境，另列真实 Mac 的实测结果。DMG 中不包含第三方二进制文件。明确标注本地临时签名，并为被 macOS 阻止的用户提供[源码构建入口](docs/INSTALL.zh-CN.md#source)。
 
 ## 发布前检查
 

@@ -26,6 +26,7 @@ if args.contains("--check") {
     print("桥接程序", Target.bridge ? "运行中" : "未运行")
     print("权限（当前进程） · 辅助功能", AXIsProcessTrusted(), "· 输入监控", CGPreflightListenEventAccess(),
           "· 音频", AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+    print("可选独立字幕（当前进程）", CGPreflightScreenCaptureAccess())
     for (name,label) in [("complete","任务完成音"),("exit","退出音")] {
         guard let clip = try? AVAudioFile(forReading: Speaker.url(name)) else {
             print(label, "读取失败")

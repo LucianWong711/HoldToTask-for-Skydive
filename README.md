@@ -2,7 +2,12 @@
 
 **OpenAI just introduced [Skydive](https://openai.com/index/meet-skydive/). I gave it a Xiaomi remote.**
 
-[Install on macOS](docs/INSTALL.en.md) · [Use and troubleshoot](docs/USAGE.en.md) · [0.2.5 release notes](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/tag/v0.2.5) · [简体中文](README.zh-CN.md)
+**[Download 0.3.0 for Apple silicon (.dmg)](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/download/v0.3.0/HoldToTask-0.3.0-arm64.dmg)** · [Installation guide](docs/INSTALL.en.md) · [Use and troubleshoot](docs/USAGE.en.md) · [简体中文](README.zh-CN.md)
+
+The 0.3.0 installer sets up the controller, remote buttons and audio routing without a compiler or Terminal. Review the proposed changes before applying them.
+
+> [!NOTE]
+> This community build uses a local ad hoc signature. It has no Apple Developer ID signature or Apple notarization. If macOS blocks it, use the [source build instructions](docs/INSTALL.en.md#source) and leave macOS security protections enabled.
 
 **Hold to talk. Let go to listen.** Your Mac can read Skydive’s answer aloud once per turn. Missed a detail? Tap Menu to replay it. Ready to jump in? Hold the voice button to interrupt.
 
@@ -22,7 +27,7 @@ From the back row, you can see whether that did the trick. When HoldToTask recog
 
 **HoldToTask for Skydive turns a Xiaomi remote into a walkie-talkie for your Mac.** Your voice goes straight to Skydive. Once your Mac has read the reply, it stays quiet until you ask for more.
 
-**[What’s new in 0.2.5](docs/USAGE.en.md#wake)** · See **Control computer** at the top of your screen? Keep holding Voice. When HoldToTask recognizes the newly opened text box, it presses **Speak to Skydive** for you. Wait until Skydive is listening, then speak. If you enabled standby at login and the remote was ready before you locked your Mac, it returns to standby after you unlock.
+**[Wake with one hold](docs/USAGE.en.md#wake)** · See **Control computer** at the top of your screen? Keep holding Voice. When HoldToTask recognizes the newly opened text box, it presses **Speak to Skydive** for you. Wait until Skydive is listening, then speak. If you enabled standby at login and the remote was ready before you locked your Mac, it returns to standby after you unlock.
 
 ## Step away from the keyboard. Stay in the loop.
 
@@ -73,18 +78,16 @@ Bring a single signed-in ChatGPT window to the front and leave the sidebar area 
 
 ## Set up your Mac
 
-Start with a Mac where native Skydive voice already works in the ChatGPT desktop app. You’ll need an RC003, Open Voice Bridge, both BlackHole 2ch and 16ch, built-in speakers, and Apple’s command line tools. See [installation](docs/INSTALL.en.md) or [upgrade from an earlier version](docs/INSTALL.en.md#upgrade). This is a source release. Build and sign the app locally on your Mac.
+You’ll need a Xiaomi RC003, built-in speakers and a Mac with Apple silicon. Sign in to [ChatGPT for Mac](https://chatgpt.com/download/), try Skydive’s native voice once and quit Skydive.
 
-```bash
-git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
-cd "$HOME/HoldToTask" &&
-bash scripts/build-app.sh
-```
+1. Mount the [disk image](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/download/v0.3.0/HoldToTask-0.3.0-arm64.dmg) and open **Install HoldToTask.app**. **Get missing tools** offers to download Open Voice Bridge 0.4.0 and any missing BlackHole 0.7.1 drivers from their publishers. After you approve the download, setup checks the file hashes and the bridge signature. It installs the bridge in `~/Applications`. Approve each driver separately in macOS Installer.
+2. Pair the RC003 in Bluetooth settings. In the bridge, choose **RC003 Pro** and grant Bluetooth, Accessibility and Input Monitoring access.
+3. Choose **Install & configure** and review the changes. It installs the controller in `~/Applications` and saves a private backup before replacing a verified 0.2.x copy. If you pair the remote or install drivers later, repeat this step. Matching settings stay in place.
+4. Grant **HoldToTask** Accessibility, Input Monitoring and Microphone access. Allow Screen Recording only if you want the optional overlay reader. Test the buttons and audio in the [setup guide](docs/INSTALL.en.md), then choose **Native voice control** (原生语音联调…) in the waveform menu.
 
-1. Install the resulting `dist/HoldToTask.app` under `~/Applications` before granting permissions. Map Voice, Home and Menu in the bridge to F13, F14 and F15 without modifiers. [No F13–F15 keys?](docs/USAGE.en.md#bridge-helper)
-2. Set the bridge output to BlackHole **2ch**. Set the Mac input to BlackHole **16ch** and both virtual devices to **48 kHz**. Choose the built-in speakers for output and alerts. Changing the input can affect other apps. Note the original device so you can restore it.
-3. Use the waveform menu to preview both sounds with Skydive closed and voice control off. Grant Accessibility, Input Monitoring and Microphone access to HoldToTask. For overlay recognition, choose **Recognize overlay replies** (识别独立字幕中的回答和提问…) and allow Screen Recording. Only the verified Skydive overlay is captured. Images and recognized captions stay in memory.
-4. Test the buttons and audio as described in the setup guide, then choose **Native voice control** (原生语音联调…). The session can use your Skydive allowance. Keep each instruction short. Release and hold again for longer conversations.
+**Before applying changes**, check the two options. Bridge setup directs the remote’s audio to BlackHole **2ch**. Mac audio setup selects BlackHole **16ch** for input and built-in speakers for output, with both virtual devices at **48 kHz**. Other apps may follow the new default input. If your keys need remapping, the new map assigns Voice, Home and Menu to F13, F14 and F15 and disables the other ten buttons. You can [restore the app, audio and bridge settings separately](docs/INSTALL.en.md#restore) when backups are available.
+
+[Upgrade or roll back](docs/INSTALL.en.md#upgrade) · [Release notes](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/tag/v0.3.0)
 
 **Keep the mouse still while waking Skydive.** Holding Voice may bring ChatGPT to the front. HoldToTask moves the pointer to the verified **Open Skydive** button and rechecks the window and button before sending a system mouse click. It clicks at most once per hold and skips the click if it can’t verify the target. It leaves the pointer in place.
 

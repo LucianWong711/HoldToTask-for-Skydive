@@ -85,7 +85,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             entry.isEnabled = selector != nil
             menu.addItem(entry)
         }
-        add("HoldToTask     ·     RC003")
+        add("HoldToTask     ·     0.3.0     ·     RC003")
         add("退出提示已开启", nil, status)
         add("正在检查环境", nil, mode)
         add("", nil, check)

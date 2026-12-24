@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Start here · HoldToTask for Skydive</title>
+<style>
+:root{color-scheme:light dark;--page:#f3f6f9;--paper:#fff;--ink:#16283b;--soft:#466077;--accent:#00695e;--mint:#e0f5f0;--line:#d7e1e8;--note:#fff5d9;--warm:#724412}
+@media(prefers-color-scheme:dark){:root{--page:#101820;--paper:#182530;--ink:#eff6fd;--soft:#b7cddc;--accent:#7ce8cf;--mint:#123b39;--line:#354959;--note:#3d2f19;--warm:#ffdf99}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:780px;margin:auto;padding:0 20px 48px}article{padding-top:26px}article+article{margin-top:38px;border-top:1px solid var(--line)}
+nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.9rem}nav b{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+a{color:var(--accent);text-underline-offset:3px;font-weight:600}a:hover{text-decoration-thickness:2px}a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+h1{font-size:clamp(1.85rem,5vw,2.75rem);line-height:1.14;letter-spacing:-.035em;margin:22px 0 6px}
+p{margin:.35em 0}header p{color:var(--soft);font-size:1.08rem}
+aside{margin:20px 0;background:var(--note);color:var(--warm);padding:14px 18px;border-radius:13px;font-size:.94rem}
+ol{background:var(--paper);border-radius:18px;list-style:none;padding:0 22px;margin:0;border:1px solid var(--line);counter-reset:item}
+li{position:relative;padding:18px 0 18px 46px;counter-increment:item}li+li{border-top:1px solid var(--line)}
+li::before{content:counter(item);position:absolute;left:0;top:17px;color:var(--accent);font-weight:700;background:var(--mint);width:32px;height:32px;border-radius:50%;text-align:center;line-height:32px}
+h2{margin:0 0 5px;font-size:1.12rem;line-height:1.45}li p:last-child{margin-bottom:0}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;background:var(--page);border-radius:10px;padding:12px;margin:10px 0;font-size:.95rem}dt{color:var(--soft)}dd{margin:0;font-weight:600}
+small{font-size:.9rem;color:var(--soft)}.test{margin:18px 0;padding:18px 22px;background:var(--mint);border-radius:15px}.test h2{color:var(--accent)}
+:lang(zh-CN) h1{letter-spacing:0}article[lang="zh-CN"]{line-height:1.7}
+@media(max-width:540px){main{padding:0 12px 30px}ol{padding:0 14px}li{padding-left:0}li h2{padding-left:40px;min-height:32px}dl{grid-template-columns:1fr}dd+dt{margin-top:5px}}
+@media print{body{background:white;color:black;font-size:10pt}article+article{break-before:page}li,aside,.test{break-inside:avoid}nav a{display:none}}
+</style>
+</head>
+<body>
+<main>
+<article id="en" lang="en">
+<nav><b>HoldToTask for Skydive · 0.3.0 · Apple silicon</b><a href="#zh" lang="zh-CN">简体中文 ↓</a></nav>
+<header><h1>From the keyboard to the couch.</h1>
+<p>Open <strong>Install HoldToTask.app</strong> in this disk image. The installer has an English and Chinese interface. It places the controller in your personal Applications folder.</p></header>
+<aside><strong>Before you start</strong><br>The apps in <strong>HoldToTask-0.3.0-arm64.dmg</strong> have local ad hoc signatures and no Apple notarization. If macOS blocks the installer or controller, stop and use the <a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/INSTALL.en.md#source">source build guide</a>. Keep macOS security protections enabled.</aside>
+<ol>
+<li><h2>Check Skydive first</h2>
+<p>Sign in to <a href="https://chatgpt.com/download/">ChatGPT for Mac</a>, open Skydive and try native voice. Finish any active tasks and quit Skydive. Voice may count toward your allowance. Close meeting and recording apps. Note your current microphone and speakers.</p></li>
+<li><h2>Get missing tools</h2>
+<p>Skip this step if the bridge and both drivers are ready. <strong>Get missing tools</strong> asks before downloading missing components from their publishers and checks the files. It can install Open Voice Bridge 0.4.0 for your account and opens one BlackHole 0.7.1 driver package at a time.</p>
+<p>Approve driver installation in the macOS Installer. After each package, return to the setup app and click <strong>Refresh</strong>. Repeat for the other driver. If a restart is needed, save your work, restart and reopen the disk image.</p></li>
+<li><h2>Pair the Xiaomi RC003</h2>
+<p>Hold Home and Menu together to pair in Bluetooth settings. Open <strong>小米遥控器桥接.app</strong>, select <strong>RC003 Pro</strong> and grant Bluetooth, Accessibility and Input Monitoring to the bridge. Return to the installer and click <strong>Refresh</strong>.</p></li>
+<li><h2>Install &amp; configure</h2>
+<p>Select the audio and button options for automatic setup. Review the changes and confirm. Setup can close the controller and bridge as needed. It backs up a verified 0.2.x controller before replacing it and skips settings that already match.</p>
+<dl><dt>Bridge voice output</dt><dd>BlackHole 2ch</dd><dt>Mac microphone</dt><dd>BlackHole 16ch</dd><dt>Both sample rates</dt><dd>48,000 Hz</dd><dt>Sound and alerts</dt><dd>Built-in speakers</dd></dl>
+<p>Unmute the speakers and raise the volume yourself. Other apps may follow the new input. If Voice, Home and Menu already use F13, F14 and F15 without modifiers, the other buttons are preserved. Otherwise setup <strong>replaces the full map and disables ten other buttons</strong>. To keep custom shortcuts, set those three manually first.</p>
+<p>After resolving any pending step, click <strong>Refresh</strong> and repeat <strong>Install &amp; configure</strong> for the remaining settings.</p></li>
+<li><h2>Request permissions and start</h2>
+<p>A new installation starts the permission check. To repeat it, choose <strong>Request permissions</strong>. Grant Accessibility, Input Monitoring and Microphone to <strong>HoldToTask.app</strong> in <strong>~/Applications</strong>. The installer itself does not need those permissions. Reopen the controller if prompted. For optional spoken captions, use the waveform menu → <strong>识别独立字幕中的回答和提问…</strong> and allow Screen Recording for HoldToTask. Nearby people can hear the replies.</p>
+<p>Choose <strong>Start remote</strong>. Confirm voice control if asked. Check the waveform menu for readiness. Bring ChatGPT to the front and keep your mouse still.</p></li>
+</ol>
+<section class="test"><h2>Try a command</h2>
+<p>Hold Voice until Skydive is listening. Ask for 6 × 13 in Calculator, pause one second and release. Look for <strong>78</strong>. Press <strong>Home</strong> to quit Skydive. Releasing Voice alone leaves the session open and may use your allowance.</p></section>
+<p><strong>Next time</strong> · Enable <strong>Standby at login</strong> only after testing. It keeps the virtual audio input active. Use <strong>Restore</strong> for individual app, audio or bridge backups. Third-party tools remain installed.</p>
+<footer><a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/INSTALL.en.md">Full setup guide</a><a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/USAGE.en.md">Using the remote</a><a href="#zh" lang="zh-CN">简体中文 ↓</a></footer>
+</article>
+<article id="zh" lang="zh-CN">
+<nav><b>HoldToTask for Skydive · 0.3.0 · Apple 芯片</b><a href="#en" lang="en">English ↑</a></nav>
+<header><h1>离开键盘，也能和 Mac 对话。</h1>
+<p>双击磁盘映像里的 <strong>Install HoldToTask.app</strong>，切换到简体中文。安装器会把控制器放进个人的「应用程序」文件夹。</p></header>
+<aside><strong>开始前请留意</strong><br><strong>HoldToTask-0.3.0-arm64.dmg</strong> 内的应用采用本机临时签名，未经 Apple 公证。若 macOS 拦截安装器或控制器，请停止并改用<a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/INSTALL.zh-CN.md#source">源码构建指南</a>，保留系统安全保护。</aside>
+<ol>
+<li><h2>先确认 Skydive 可用</h2>
+<p>登录 <a href="https://chatgpt.com/download/">ChatGPT Mac 客户端</a>，手动打开 Skydive 试用原生语音。完成任务后退出 Skydive。语音接通可能消耗额度。关闭会议和录音软件，记下原来的麦克风和扬声器设置。</p></li>
+<li><h2>获取缺少的组件</h2>
+<p>如果桥接器和两个驱动都已就绪，可跳过。点「获取缺少的组件」并确认后，安装器才会从上游下载缺少的组件并核验文件。它可为当前用户安装 Open Voice Bridge 0.4.0，每次打开一个 BlackHole 0.7.1 驱动安装包。</p>
+<p>在 macOS 安装器中亲自批准驱动安装。每装完一个，回到这里点「刷新」，按需获取另一个。若需重启，请保存工作，重启后重新打开磁盘映像。</p></li>
+<li><h2>配对小米 RC003</h2>
+<p>同时按住小房子和三横线，在蓝牙设置中配对。打开「小米遥控器桥接.app」，选择 <strong>RC003 Pro</strong>。为桥接器允许蓝牙、辅助功能和输入监控，回到安装器点「刷新」。</p></li>
+<li><h2>安装并配置</h2>
+<p>要自动配置，请勾选音频和按键选项，看清变更后再确认。安装器可能按需关闭控制器和桥接器，替换已核验的 0.2.x 控制器前会先备份。已有的正确设置会保留。</p>
+<dl><dt>桥接器语音输出</dt><dd>BlackHole 2ch</dd><dt>Mac 默认输入</dt><dd>BlackHole 16ch</dd><dt>两路采样率</dt><dd>48,000 Hz</dd><dt>声音和提醒</dt><dd>内建扬声器</dd></dl>
+<p>请自行取消静音并调高音量。其他应用可能跟随新的默认输入。语音、小房子、三横线已分别对应不加修饰键的 F13、F14、F15 时，其余按键保持不变。否则会<strong>替换整套映射并禁用另外十个键</strong>。要保留自定义快捷键，请先手动配好这三个键。</p>
+<p>如果还有未完成的步骤，先处理提示，点「刷新」，再点「安装并配置」补齐余下的设置。</p></li>
+<li><h2>申请权限并启动</h2>
+<p>新装后会开始检查权限，如需重试点「申请权限」。给 <strong>~/Applications</strong> 中的 <strong>HoldToTask.app</strong> 允许辅助功能、输入监控和麦克风。安装器本身无需这些权限。按系统要求退出重开。如需朗读字幕，点波形菜单里的「识别独立字幕中的回答和提问…」，再给 HoldToTask 允许录屏。附近的人也能听见回答。</p>
+<p>点「启动遥控器」，如有联调提示，确认后在波形菜单检查是否待命。将 ChatGPT 置于前台，保持鼠标静止。</p></li>
+</ol>
+<section class="test"><h2>试一句指令</h2>
+<p>长按语音键，等 Skydive 开始聆听，说「用计算器算六乘十三」。停一秒松手，核对结果 <strong>78</strong>。按<strong>小房子</strong>退出 Skydive。只松手会保留会话，仍可能消耗额度。</p></section>
+<p><strong>下次使用</strong> · 手动测试成功后再按需启用「登录待命」。启用后会持续读取虚拟音频。点「还原」可按已有备份分别回退控制器、音频或桥接设置，第三方软件仍会保留。</p>
+<footer><a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/INSTALL.zh-CN.md">完整安装指南</a><a href="https://github.com/lucianwongfm/HoldToTask-for-Skydive/blob/main/docs/USAGE.zh-CN.md">日常使用</a><a href="#en" lang="en">English ↑</a></footer>
+</article>
+</main>
+</body>
+</html>

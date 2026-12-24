@@ -6,8 +6,8 @@
     <key>CFBundleIdentifier</key><string>local.holdtotask.controller</string>
     <key>CFBundleName</key><string>HoldToTask</string>
     <key>CFBundleDisplayName</key><string>HoldToTask</string>
-    <key>CFBundleVersion</key><string>8</string>
-    <key>CFBundleShortVersionString</key><string>0.2.5</string>
+    <key>CFBundleVersion</key><string>9</string>
+    <key>CFBundleShortVersionString</key><string>0.3.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSMinimumSystemVersion</key><string>14.2</string>
     <key>LSUIElement</key><true/>

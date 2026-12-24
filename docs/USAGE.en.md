@@ -15,6 +15,10 @@
 
 ## Get ready
 
+**Installed from HoldToTask-0.3.0-arm64.dmg?** Open **Install HoldToTask.app** in the image. Select **Refresh** to see what still needs attention. After pairing and choosing RC003 Pro, **Install & configure** applies outstanding settings. A new installation requests access automatically. **Request permissions** repeats that check. Choose **Start remote** after granting access. Keep setup open until you have tried the buttons. See the [DMG walkthrough](INSTALL.en.md#installer).
+
+For everyday use you can eject the image. Open the bridge and the installed `~/Applications/HoldToTask.app` directly. After a successful manual test, quit Skydive and opt in to **Standby at login** from the installer. The controller will keep reading the virtual audio input while ready. Give the bridge time to reconnect after login, then check the waveform menu.
+
 Start with the [installation guide](INSTALL.en.md) if you haven’t paired the RC003, set up the bridge and both BlackHole devices, or installed the app. The waveform menu in the Mac menu bar uses Chinese labels.
 
 1. Bring a single signed-in ChatGPT window to the front. Close dialogs and keep the sidebar area clear. You can leave the sidebar closed. HoldToTask looks for the Skydive button first. If necessary, it can open the sidebar once and try to close it again after triggering Skydive. A sidebar you opened stays open.
@@ -23,7 +27,7 @@ Start with the [installation guide](INSTALL.en.md) if you haven’t paired the R
 4. Leave **检测遥控器按键** (Button test) if active. Choose **原生语音联调…** (Native voice control) → **启用联调** (Enable). If the menu already shows **遥控器待命** (Remote ready), skip this step. Check that **朗读 Skydive 回答和提问** (Read replies aloud) is ticked. Enabling the overlay reader also turns on speech.
 
 <a name="wake"></a>
-## Wake and standby in 0.2.5
+## Wake and standby
 
 - **Hold Voice and keep the mouse still.** Once HoldToTask detects the press and remote audio, it may bring ChatGPT to the front. It locates **Open Skydive** in a single main window, moves the pointer to the center of the button, then checks the window under the pointer with macOS and the button with Accessibility. It sends at most one system mouse click per hold and leaves the pointer in place. Wait until Skydive is listening before speaking.
 - **You see Control computer.** Keep holding Voice. If the newly opened English composer has only **Stop Skydive** and **Speak to Skydive**, HoldToTask verifies the controls and tries the latter once. Wait until Skydive is listening, speak, then pause for one second before releasing. If you released early and the text box stayed open, press Home and try a fresh hold. Review any other prompt yourself.
@@ -53,6 +57,10 @@ The overlay reader processes only a verified Skydive window locally after releas
 
 <a name="bridge-helper"></a>
 ## Set up the remote without F13–F15 keys
+
+**Installer route.** Choose **Install & configure** after connecting the remote and selecting RC003 Pro. If all three keys already match, setup preserves the other bindings. If any of the three need remapping, setup replaces all bindings and disables the other ten buttons. It can also configure the bridge output and audio devices. Use the [installer’s Restore action](INSTALL.en.md#restore) for changes made through that interface.
+
+**Source route.** The standalone Swift helper below handles button settings only. Use its own restore command only for changes made by that script.
 
 Use the optional helper only with the signed **Open Voice Bridge 0.4.0** app and the **RC003 Pro** profile. **It replaces the entire custom button map.** If you want to keep other shortcuts, use an extended keyboard and [map the three keys manually](INSTALL.en.md#bridge). We tested backup and restore in memory only. We haven’t tested a full restore on a real device.
 
@@ -87,8 +95,11 @@ swift "$HOME/HoldToTask/scripts/configure-bridge.swift" --restore
 
 | Symptom | What to check |
 | --- | --- |
+| The installer or controller is blocked | The ad hoc build lacks Developer ID signing and Apple notarization. Keep security protections enabled. Follow [Build from source](INSTALL.en.md#source). |
+| A component is still missing | Reopen the installer, choose **Refresh**, then **Get missing tools** if needed. Approve one driver package at a time. Save your work before restarting. Reopen the image and check again. |
+| The app is installed but the bridge is pending | Open the signed 0.4.0 bridge, select RC003 Pro and grant its own permissions. Return to setup, choose **Refresh**, then repeat **Install & configure**. Check that both BlackHole devices are available. |
 | Holding Voice does nothing | Check Bluetooth and the bridge. If Skydive is closed, tap Menu to wake the remote. Close ChatGPT dialogs and keep holding while HoldToTask retries the launcher lookup for up to seven seconds. If voice still hasn’t connected after about 12 seconds, release, press Home and check the app. |
-| The mouse opens Skydive but Voice doesn’t | Bring one ChatGPT window to the front. Close menus, floating panels and dialogs. Leave the button uncovered and release any mouse buttons or modifier keys. Confirm you installed 0.2.5. If it still fails, note the waveform menu status and ChatGPT version. |
+| The mouse opens Skydive but Voice doesn’t | Bring one ChatGPT window to the front. Close menus, floating panels and dialogs. Leave the button uncovered and release any mouse buttons or modifier keys. Confirm the running controller is 0.3.0. If it still fails, note the waveform menu status and ChatGPT version. |
 | No response after unlocking | Release Voice, check that you are on your own desktop, and verify standby at login, permissions and the bridge. If you disabled voice control manually, turn it on again. See [Check recovery](#wake). |
 | **正在自动恢复** (Recovering) | Release Voice. Wait for **遥控器监听已恢复** (Listener restored), then start a fresh hold. Recovery does not resend the earlier instruction. |
 | **Paused** | Release and inspect the prompt. If you choose to continue, resume the microphone on the Mac. The optional **唤醒时恢复套餐内语音** setting allows one resume attempt during a fresh launch for recognized English weekly or five-hour notices showing 1–50% remaining. Resuming uses your allowance. |
@@ -108,9 +119,13 @@ sleep 5 && "$HOME/Applications/HoldToTask.app/Contents/MacOS/HoldToTask" --click
 
 ## Return to normal audio
 
+**DMG installation.** Press Home to quit Skydive. Open **Install HoldToTask.app** again. If you enabled **Standby at login**, turn it off before uninstalling. Use **Restore** for the [backups created during setup](INSTALL.en.md#restore). You can restore audio without rolling back the controller. Later manual changes may prevent restoration. Check your current microphone and speakers before a call. Restore leaves third-party components installed.
+
+**Manual installation.**
+
 Press Home and wait for Skydive to quit. Toggle **原生语音联调…** off or choose **关闭 HoldToTask** (Quit HoldToTask). In **System Settings → Sound**, restore your previous input and output. Check the microphone selected in meeting apps too.
 
-If you enabled standby at login, these commands disable it and show the resulting setting. Adjust the source folder if needed. An already running controller keeps its current mode until you stop it.
+With a source checkout, these commands disable standby at login and show the resulting setting. Adjust the source folder if needed. An already running controller keeps its current mode until you stop it.
 
 ```bash
 bash "$HOME/HoldToTask/scripts/login-standby.sh" disable

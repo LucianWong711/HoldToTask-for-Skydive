@@ -1,10 +1,10 @@
 # Install HoldToTask for Skydive on a Mac
 
-[English overview](../README.md) · [Using the remote](USAGE.en.md) · [Upgrade to 0.2.5](#upgrade) · [中文安装指南](INSTALL.zh-CN.md)
+[Project home](../README.md) · [Use the installer](#installer) · [Build from source](#source) · [Using the remote](USAGE.en.md) · [Upgrade to 0.3.0](#upgrade) · [中文安装指南](INSTALL.zh-CN.md)
 
 **Hold Voice to talk, release to let Skydive work, then press Home to quit.** An open session can use your allowance even when the room is quiet. Stay at the Mac for setup and close any sensitive windows before giving Skydive control.
 
-The app appears as **HoldToTask** in the menu bar and in macOS permission lists. This release provides Swift source. You build and sign the controller on your Mac. The bridge and audio drivers come from their respective projects.
+The **0.3.0 installer** includes the controller for Apple silicon. No Terminal or compiler is needed for this route. The setup window opens in English and offers Simplified Chinese. The installed controller uses Chinese menu labels. Both routes below use the same ChatGPT account, remote and audio devices.
 
 ## 1. Check the Mac and your account
 
@@ -12,8 +12,54 @@ The app appears as **HoldToTask** in the menu bar and in macOS permission lists.
 - Quit Skydive and leave ChatGPT signed in. In **System Settings → Sound**, note your current input and output so you can restore them later. Select the built-in speakers for output and sound effects, unmute them and raise the volume above zero. Headphones and external speakers fail the playback check.
 - The [tested setup (field notes in Chinese)](../VERIFICATION.zh-CN.md) used Apple silicon, macOS 27.2.1, Swift 6.4.2, a Xiaomi Bluetooth Remote 2 Pro (**RC003**), Open Voice Bridge 0.4.0 and BlackHole 0.7.1. The controller’s own 14.2 deployment target does not establish Skydive compatibility.
 
+<a name="installer"></a>
+## Install with the disk image
+
+Download **HoldToTask-0.3.0-arm64.dmg** from the [v0.3.0 release](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/tag/v0.3.0). Choose the DMG under Assets. The ZIP and tar.gz contain source. If the DMG is unavailable, use the [source instructions](#source).
+
+> [!IMPORTANT]
+> The installer and controller have local ad hoc signatures. They lack Developer ID signing and Apple notarization. Gatekeeper may block either app. If that happens, stop and [build locally](#source). Leave macOS security protections enabled.
+
+### Get the hardware ready
+
+1. Finish active Skydive work, quit Skydive, save your work and close meeting or recording apps. Double-click the DMG and open **Install HoldToTask.app**. The image also includes an offline guide and notices. Leave it mounted through setup.
+2. **Get missing tools** is optional. Review the download plan before accepting. It retrieves only missing components from their publishers, checks the pinned file hashes and verifies the bridge signature. It can install **Open Voice Bridge 0.4.0** in `~/Applications` without replacing an existing copy. If your bridge version or signature differs, stop and check it manually.
+3. For BlackHole **2ch** and **16ch** version **0.7.1**, setup opens one official package at a time in macOS Installer. Approve it there yourself. Click **Refresh** after each installation and repeat **Get missing tools** as needed. If macOS requests a restart or devices are still missing, restart after saving your work and reopen the DMG. Check [manual downloads and hashes](#drivers) if a download fails.
+4. In **System Settings → Bluetooth**, hold Home and Menu together on the RC003 and connect the remote. Skip pairing if already connected. Open **小米遥控器桥接.app**, select **RC003 Pro**, grant Bluetooth, Input Monitoring and Accessibility to the bridge, and reopen it if prompted. Return to the installer and click **Refresh**.
+
+### Install and check the changes
+
+Leave the audio and key options selected for automatic setup, or deselect any you want to handle manually. Choose **Install & configure** and review the proposed changes. The installer can close the controller and bridge as needed. It verifies the controller in `~/Applications/HoldToTask.app` and backs up an eligible 0.2.x copy before replacing it. If setup finds a system-wide or conflicting copy, resolve that conflict before retrying. Keep your working version until the new one passes the remote test.
+
+| Setting | What setup does |
+| --- | --- |
+| Sound | Sets both virtual devices to **48,000 Hz**, the Mac input to **BlackHole 16ch**, and output and alerts to the built-in speakers. You control mute and volume. Apps that follow the Mac input may receive forwarded audio. |
+| Bridge | Sets voice output to **BlackHole 2ch**, enables custom mapping and disables the local Fn microphone and double-click toggle. |
+| Keys | Uses Voice, Home and Menu on **F13, F14 and F15** without modifiers. If all three mappings already match, it preserves the other buttons. Otherwise it **replaces the whole map and disables the other ten buttons**. To keep custom assignments, [map the three buttons manually](#bridge) before confirming. |
+
+If anything is pending, follow the prompt, click **Refresh** and repeat **Install & configure**. Correct settings are skipped. An installed controller alone does not confirm Bluetooth, permissions or audio.
+
+### Authorize and try the remote
+
+1. A new installation opens the controller in permission mode. If the request does not appear or you need to repeat it, quit Skydive and select **Request permissions**. Grant **HoldToTask** Accessibility, Input Monitoring and Microphone separately from the bridge. These permissions belong to the installed controller. The installer does not need them. For optional spoken captions, choose **识别独立字幕中的回答和提问… → 随语音控制开启** in the waveform menu, then grant Screen Recording. Reopen the installed controller if requested. See [permission and button checks](#permissions).
+2. Check **检测遥控器按键** (button test), then leave that mode. Select **Start remote**, confirm voice control if asked and check the waveform menu. If the controller is already open in an idle mode, choose **原生语音联调… → 启用联调**. Follow the [first conversation test](#first-call).
+3. After testing, optionally choose **Standby at login**. Quit Skydive first. This uses the same [login script](#standby) and keeps virtual audio input active while ready. Quit the installer and eject the image. For manual starts later, open the bridge and the installed controller, or use **Start remote** from the image.
+
+<a name="restore"></a>
+### Restore a previous setup
+
+Quit Skydive first. If you enabled login standby and no longer want it, switch that off separately. Reopen **Install HoldToTask.app** and choose **Restore**. Select the controller, audio or bridge backup you need. A fresh install has no previous controller to restore. Keep the same bridge version, RC003 Pro profile and devices available for rollback. The controller may close during restoration. Reopen the installed copy when you are ready to use it again. If settings changed since setup, inspect them manually instead of overwriting your newer choices. Recheck permissions after an app rollback. Restore leaves the bridge and audio drivers installed.
+
+Setup keeps private backups under `~/Library/Application Support/HoldToTask/`. Keep the `Installer-0.3.0` folder, `audio-v1.plist` and `bridge-0.4.0-rc003-setup.plist` if present. Avoid sharing them. The standalone key script uses a [separate backup](USAGE.en.md#bridge-helper).
+
+<a name="source"></a>
+## Alternative installation from source
+
+Use these steps if you prefer a local build or the DMG could not run. Skip components that already passed their checks. If you already have a working controller, see [upgrades](#upgrade).
+
 Use Spotlight (⌘ Space) to open Terminal. Run one code block at a time and stop if an error appears. In Finder, ⇧⌘G lets you enter a path such as `~/Applications`.
 
+<a name="drivers"></a>
 ## 2. Set up both BlackHole devices
 
 Download [BlackHole 2ch](https://existential.audio/downloads/BlackHole2ch-0.7.1.pkg), [BlackHole 16ch](https://existential.audio/downloads/BlackHole16ch-0.7.1.pkg) and [Open Voice Bridge 0.4.0](https://github.com/nijez/open-voice-bridge/releases/download/v0.4.0/OpenVoiceBridge-macOS-0.4.0.dmg). If the files are in Downloads, check them against these version-specific SHA-256 values before installation.
@@ -65,7 +111,7 @@ swift --version
 Use an unused source directory. If `~/HoldToTask` already exists, keep it intact and see [Upgrade](#upgrade).
 
 ```bash
-git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
+git clone --branch v0.3.0 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
 cd "$HOME/HoldToTask" &&
 bash scripts/build-app.sh
 ```
@@ -98,6 +144,8 @@ Wait for **Installation and signatures verified**. The check verifies the two in
 <a name="permissions"></a>
 ## 5. Grant permissions and test without starting Skydive
 
+If the installer already opened the controller, skip this command.
+
 ```bash
 open "$HOME/Applications/HoldToTask.app"
 ```
@@ -123,6 +171,7 @@ Choose **检查并申请控制权限…** (check and request access). In **Syste
 2. Close apps and browser tabs that use audio input. While still in button test mode, temporarily select **BlackHole 2ch** in **System Settings → Sound → Input**. Hold Voice, count aloud, release and keep talking. The meter should move while held and settle after release.
 3. Immediately switch the Mac input to **BlackHole 16ch** and turn off **检测遥控器按键**. Other apps that follow the default input may receive forwarded speech. Before a meeting, disable voice control and restore your usual microphone.
 
+<a name="first-call"></a>
 ## 6. Try a conversation
 
 | Setting | Final value |
@@ -143,7 +192,7 @@ Choose **刷新环境检查** (refresh checks). Bring one signed-in ChatGPT wind
 <a name="standby"></a>
 ## 7. Choose how to start next time
 
-For manual startup, run `bash "$HOME/HoldToTask/scripts/start.command"`. If the controller is already open, the script preserves its current mode.
+For the DMG, use **Start remote** or **Standby at login** in the installer. The following commands are for source checkouts. For manual startup, run `bash "$HOME/HoldToTask/scripts/start.command"`. If the controller is already open, the script preserves its current mode.
 
 **Optional standby at login** starts the bridge and controller and may start them immediately. The controller continuously reads virtual audio while armed and skips its own voice-control confirmation. macOS still controls permissions. Standby alone does not launch Skydive. The script sets `~/小米遥控器` to owner-only access, so keep shared files elsewhere.
 
@@ -155,20 +204,24 @@ bash "$HOME/HoldToTask/scripts/login-standby.sh" status
 Look for `启动项已安装=yes 当前登录已加载=yes 免确认偏好=1`. Confirm readiness in the waveform menu. If the remote was ready before the Mac locked or slept, HoldToTask checks the desktop, permissions and audio again on return. [Verify standby after unlocking](USAGE.en.md#wake) before starting a fresh hold. Leave `~/小米遥控器/启动遥控器.command` in place. To turn off future login startup, run `bash "$HOME/HoldToTask/scripts/login-standby.sh" disable`. Running apps keep their current state.
 
 <a name="upgrade"></a>
-## Upgrade to 0.2.5 or roll back
+## Upgrade to 0.3.0 or roll back
+
+**DMG upgrade.** Follow [Install with the disk image](#installer). An existing verified 0.2.x controller in your personal Applications folder can be backed up and replaced. Preserve your current pairing and working drivers. A new signature may require authorizing the installed controller again. Use [Restore](#restore) to roll back the installer’s changes.
+
+**Source upgrade.** Keep your current settings and use a separate build folder.
 
 1. Keep your existing source and working app until the new build succeeds. For a separate checkout, use the commands below. Choose a different unused folder if that path exists.
 
 ```bash
-git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.2.5" &&
-cd "$HOME/HoldToTask-0.2.5" &&
+git clone --branch v0.3.0 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.3.0" &&
+cd "$HOME/HoldToTask-0.3.0" &&
 bash scripts/build-app.sh &&
 plutil -extract CFBundleShortVersionString raw dist/HoldToTask.app/Contents/Info.plist
 ```
 
-2. Check for version `0.2.5`. Press Home to quit Skydive and choose **关闭 HoldToTask** to quit the controller. You can keep your existing login settings.
-3. In Finder, open `~/Applications`. Move the old **HoldToTask.app** into a new backup folder outside Applications. Keep its name. Copy the newly built `~/HoldToTask-0.2.5/dist/HoldToTask.app` to `~/Applications`. If your original installation is system-wide, check that location before adding a second copy.
-4. Run `bash "$HOME/HoldToTask-0.2.5/scripts/start.command" --check`. If **原生语音联调…** (Native voice control) is already selected, turn it off before you [recheck permissions](#permissions). A local build can change the app’s signature. Quit and reopen the installed controller to restore your previous standby choice. Repeat the voice test and [check wake and standby](USAGE.en.md#wake). Use the new checkout path in any script commands.
+2. Check for version `0.3.0`. Press Home to quit Skydive and choose **关闭 HoldToTask** to quit the controller. You can keep your existing login settings.
+3. In Finder, open `~/Applications`. Move the old **HoldToTask.app** into a new backup folder outside Applications. Keep its name. Copy the newly built `~/HoldToTask-0.3.0/dist/HoldToTask.app` to `~/Applications`. If your original installation is system-wide, check that location before adding a second copy.
+4. Run `bash "$HOME/HoldToTask-0.3.0/scripts/start.command" --check`. If **原生语音联调…** (Native voice control) is already selected, turn it off before you [recheck permissions](#permissions). A local build can change the app’s signature. Quit and reopen the installed controller to restore your previous standby choice. Repeat the voice test and [check wake and standby](USAGE.en.md#wake). Use the new checkout path in any script commands.
 5. To roll back, quit Skydive and the controller. Move the new bundle aside, return the backed-up app to its original path and check its permissions again. Keep the bridge pairing and working driver settings.
 
 [Daily use and troubleshooting](USAGE.en.md) · [中文安装指南](INSTALL.zh-CN.md)

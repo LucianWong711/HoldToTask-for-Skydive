@@ -2,7 +2,12 @@
 
 **OpenAI 刚发布了 [Skydive](https://openai.com/index/meet-skydive/)。我给它配了一只小米遥控器。**
 
-[English](README.md) · [安装与配置](docs/INSTALL.zh-CN.md) · [使用与排错](docs/USAGE.zh-CN.md) · [实测记录](VERIFICATION.zh-CN.md)
+[English](README.md) · **[下载 0.3.0 安装包（Apple 芯片 Mac）](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/download/v0.3.0/HoldToTask-0.3.0-arm64.dmg)** · [安装与配置](docs/INSTALL.zh-CN.md) · [使用与排错](docs/USAGE.zh-CN.md) · [实测记录](VERIFICATION.zh-CN.md)
+
+0.3.0 可以直接安装控制器并配置遥控器按键和音频，无需编译或打开终端。确认前可以先查看改动清单。
+
+> [!NOTE]
+> 这是社区构建版，仅使用本地临时签名，没有 Apple Developer ID 签名，也未经 Apple 公证。如果 macOS 阻止打开，请保留系统安全设置，改用[源码构建方式](docs/INSTALL.zh-CN.md#source)。
 
 **按住说，松手听。** Mac 能把 Skydive 的回答读给你听。每轮自动读一遍，没听清按三横线，想插话就再按住语音键。[开启回复朗读](docs/USAGE.zh-CN.md#read-aloud)
 
@@ -22,7 +27,7 @@
 
 **HoldToTask for Skydive 把遥控器变成了 Mac 的对讲机。** 你说的话直接交给 Skydive 原生语音处理。读完本轮回复后，Mac 就安静下来，等你开口。
 
-**[0.2.5 的唤醒与解锁待命](docs/USAGE.zh-CN.md#wake)**　看到顶部的 **Control computer**？继续按住。识别到刚打开的文字输入框后，HoldToTask 会帮你按下 **Speak to Skydive**。等它开始聆听，再说你的指令。启用了登录待命，锁屏前遥控器也已就绪的话，解锁后它还会自动恢复待命。
+**[唤醒与解锁待命](docs/USAGE.zh-CN.md#wake)**　看到顶部的 **Control computer**？继续按住。识别到刚打开的文字输入框后，HoldToTask 会帮你按下 **Speak to Skydive**。等它开始聆听，再说你的指令。启用了登录待命，锁屏前遥控器也已就绪的话，解锁后它还会自动恢复待命。
 
 ## 离开键盘，听得见进展
 
@@ -63,26 +68,18 @@
 2. **重听和插话**　短按三横线。重读到一半时按住语音键，等接通后说“请只回答，熊猫喜欢吃竹子”。松手，听第二句。
 3. **结束会话**　按小房子，听下行双音。只松手会保留会话。
 
-## 先确认能用
+## 在 Mac 上安装
 
-1. 有一台可用 Skydive 的 Mac。先在 [ChatGPT Mac 客户端](https://chatgpt.com/download/)里手动打开 Skydive，验证原生语音可用。按 [OpenAI 的要求](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)，Skydive 需要 macOS 26 或更高版本，账号和地区也要符合条件。
-2. 遥控器型号是 **RC003**。本项目测试组合为 Apple Silicon、macOS 27.2.1、Swift 6.4.2、[Open Voice Bridge 0.4.0](https://github.com/nijez/open-voice-bridge/releases/tag/v0.4.0) 和 [BlackHole 0.7.1](https://github.com/ExistentialAudio/BlackHole) 的 2ch、16ch 两个驱动。其他型号和版本尚未系统验证。
-3. 可使用 Mac 内建扬声器，愿意将系统默认输入设成 BlackHole 16ch。会议、录音等应用可能跟随这个默认输入，使用前记住原来的设备。
-4. 本仓库提供 **Swift 源码**。需要在本机编译和授权，第三方应用及驱动从各自上游获取。没有经过公证的通用安装包。
+准备一台带内建扬声器的 Apple 芯片 Mac 和一只小米 RC003。先登录 [ChatGPT Mac 客户端](https://chatgpt.com/download/)，确认账号已能使用 Skydive 原生语音，试完退出 Skydive。
 
-## 安装路线
+1. 打开[磁盘映像](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/download/v0.3.0/HoldToTask-0.3.0-arm64.dmg)并启动 **Install HoldToTask.app**。选择「获取缺少的组件」，确认后从各自的发布方下载 Open Voice Bridge 0.4.0 和缺少的 BlackHole 0.7.1 驱动。安装器核对文件哈希和桥接器签名，将桥接器安装到 `~/Applications`。按 macOS 提示一次安装一个驱动。
+2. 在蓝牙设置中配对遥控器，在桥接器中选择 **RC003 Pro**，给桥接器开启蓝牙、辅助功能和输入监控。
+3. 选择「安装并配置」，核对改动后确认。控制器会装到 `~/Applications`，替换符合条件的 0.2.x 旧版前会先备份。如果后来才完成配对或安装驱动，再执行一次即可。已经匹配的设置会保留。
+4. 为 **HoldToTask** 单独开启辅助功能、输入监控和麦克风。需要朗读独立字幕时，再开启录屏。按[安装教程](docs/INSTALL.zh-CN.md)检查按键和音频，然后在波形菜单中选择「原生语音联调…」。
 
-**[第一次安装](docs/INSTALL.zh-CN.md) · [从旧版升级到 0.2.5](docs/INSTALL.zh-CN.md#upgrade) · [发行说明](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/tag/v0.2.5)**
+**确认前请留意两件事。** 更改 Mac 默认输入也可能影响会议和录音软件。需要重设按键时，新的映射会禁用下表三个按键之外的十个键。已有备份时，可以[分别恢复应用、Mac 音频和桥接设置](docs/INSTALL.zh-CN.md#restore)。
 
-下列命令只完成源码下载和构建，适合已经装好 Apple 命令行工具的人。
-
-```bash
-git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
-cd "$HOME/HoldToTask" &&
-bash scripts/build-app.sh
-```
-
-编译产物在 `dist/HoldToTask.app`。按教程将它放进个人的“应用程序”文件夹，配置蓝牙、快捷键、音频和权限。先测试三个按键，再启用菜单栏里的“原生语音联调…”。只有手动测试通过后，才建议开启登录待命。
+[升级与回退](docs/INSTALL.zh-CN.md#upgrade) · [发行说明](https://github.com/lucianwongfm/HoldToTask-for-Skydive/releases/tag/v0.3.0)
 
 | 设置 | 对应目标 |
 | --- | --- |
