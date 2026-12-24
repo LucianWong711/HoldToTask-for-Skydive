@@ -12,6 +12,7 @@ public struct CaptionSnapshot: Equatable, Sendable {
     public var nativeLauncher = false
     public var overlayID: CGWindowID?
     public var includedPause = false
+    public var voiceStartAvailable = false
     public var receipt: CaptionMeaning?
     public private(set) var receiptWords: String?
 
@@ -68,8 +69,28 @@ public enum CaptionProbe {
                 result.overlayOnly = result.prompt == nil
             }
         }
+        result.voiceStartAvailable = reader.initialMic(panels) != nil
         result.includedPause = reader.includedMic(panels) != nil
         return result
+    }
+
+    /// The empty native composer is different from an allowance pause, an
+    /// unmute action or a task confirmation. Do not read the editor contents.
+    static func permitsVoiceStart(_ panels: [Panel]) -> Bool {
+        guard panels.count == 1, let panel = panels.first, panel.launcher, !panel.modal,
+              panel.disabled.isEmpty, panel.buttons.count == 2,
+              Set(panel.buttons) == ["Stop Skydive", "Speak to Skydive"],
+              panel.labels == ["Control computer"] else { return false }
+        return true
+    }
+
+    public static func initialMicrophone(pid: pid_t) -> AXUIElement? {
+        guard let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == bundleID,
+              !app.isTerminated, !app.isHidden, AXIsProcessTrusted() else { return nil }
+        let reader = Reader(pid: pid)
+        guard let panels = try? reader.panels(), reader.onTime, !app.isTerminated,
+              !app.isHidden else { return nil }
+        return reader.initialMic(panels)
     }
 
     /// Re-read the whole launcher immediately before a physical wake gesture
@@ -236,6 +257,12 @@ private extension CaptionProbe {
         var micButtons: [AXUIElement] = []
         var usageNotice = false
         var onlyLauncher = true
+        func initialMic(_ panels: [Panel]) -> AXUIElement? {
+            guard onlyLauncher, !hasSurfaces, overlayID == nil, !usageNotice,
+                  micButtons.count == 1, CaptionProbe.permitsVoiceStart(panels) else { return nil }
+            return micButtons.first
+        }
+
         func includedMic(_ panels: [Panel]) -> AXUIElement? {
             guard usageNotice, onlyLauncher, overlayID == nil, panels.count == 1, let panel = panels.first,
                   panel.launcher, !panel.modal, panel.disabled.isEmpty, micButtons.count == 1,

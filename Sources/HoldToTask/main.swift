@@ -3,6 +3,16 @@ import AVFoundation
 import RemoteCore
 
 let args = CommandLine.arguments.dropFirst()
+if args.contains("--click-check") {
+    // Establish a WindowServer connection for NSWindow.windowNumber(at:).
+    _ = NSApplication.shared
+    DispatchQueue.global(qos: .userInitiated).async {
+        print("ChatGPT 前台按钮预检", Sidebar.checkDestination() ? "通过" : "不可用")
+        exit(0)
+    }
+    RunLoop.main.run()
+    exit(1)
+}
 if args.contains("--sidebar-check") {
     print("ChatGPT 侧栏 Skydive 按钮", Sidebar.status())
     exit(0)

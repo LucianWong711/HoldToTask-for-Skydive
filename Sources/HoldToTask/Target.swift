@@ -43,6 +43,16 @@ enum Target {
         guard apps.count == 1, let app = apps.first, self.instance(app) == instance else { return nil }
         return app
     }
+    static func matches(_ existing: Instance?) -> Bool {
+        if let existing { return resolve(existing) != nil }
+        return running.isEmpty
+    }
+
+    static func mayOpen(_ existing: Instance?) -> Bool {
+        guard let existing else { return running.isEmpty }
+        return resolve(existing) != nil && DormantProbe.isWindowless(pid: existing.pid)
+            && resolve(existing) != nil
+    }
     static var bridge: Bool {
         let list = NSRunningApplication.runningApplications(withBundleIdentifier:"com.kingwell.XiaomiRemoteBridgeMac")
         return list.count == 1 && !list[0].isTerminated

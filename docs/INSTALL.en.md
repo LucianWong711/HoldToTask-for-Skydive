@@ -1,6 +1,6 @@
 # Install HoldToTask for Skydive on a Mac
 
-[English overview](../README.en.md) · [中文安装指南](INSTALL.zh-CN.md) · [Using the remote](USAGE.en.md) · [Upgrade to 0.2.4](#upgrade)
+[English overview](../README.en.md) · [中文安装指南](INSTALL.zh-CN.md) · [Using the remote](USAGE.en.md) · [Upgrade to 0.2.5](#upgrade)
 
 **Hold Voice to talk, release to let Skydive work, then press Home to quit.** An open session can use your allowance even when the room is quiet. Stay at the Mac for setup and close any sensitive windows before giving Skydive control.
 
@@ -64,7 +64,7 @@ swift --version
 Use an unused source directory. If `~/HoldToTask` already exists, keep it intact and see [Upgrade](#upgrade).
 
 ```bash
-git clone --branch v0.2.4 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
+git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask" &&
 cd "$HOME/HoldToTask" &&
 bash scripts/build-app.sh
 ```
@@ -109,7 +109,7 @@ Choose **检查并申请控制权限…** (check and request access). In **Syste
 
 | Permission | Purpose |
 | --- | --- |
-| Accessibility, also called 设备控制和数据访问 on some systems | Check Skydive’s state and operate verified controls |
+| Accessibility, also called 设备控制和数据访问 on some systems | Check Skydive’s state, verify the ChatGPT window and launch button, then move the pointer and send a system mouse click |
 | Input Monitoring | Detect the bridge’s press and release events |
 | Microphone | Read the BlackHole 2ch virtual input |
 | Screen & System Audio Recording, optional | Read the isolated caption layer. Enable the screen recording section. System audio alone is insufficient. |
@@ -131,14 +131,15 @@ Choose **检查并申请控制权限…** (check and request access). In **Syste
 | Mac default input | BlackHole **16ch** |
 | Mac output | Built-in speakers, audible and unmuted |
 
-Choose **刷新环境检查** (refresh checks). Keep one signed-in ChatGPT window open. The sidebar may be collapsed. Select **原生语音联调… → 启用联调** (enable voice control). For spoken replies, check that **朗读 Skydive 回答和提问** and the overlay option are both checked. Clicking an already checked read-aloud item turns both options off.
+Choose **刷新环境检查** (refresh checks). Bring one signed-in ChatGPT window to the front. Close dialogs and keep the sidebar area clear. The sidebar may be collapsed. Select **原生语音联调… → 启用联调** (enable voice control). For spoken replies, check that **朗读 Skydive 回答和提问** and the overlay option are both checked. Clicking an already checked read-aloud item turns both options off.
 
 **The following test can use Skydive allowance.** These examples use Mandarin, as in the hardware tests.
 
-1. Hold Voice. Wait for the native cue to finish and confirm Skydive is listening. Say “只用计算器算四十加二” (calculate 40 + 2 in Calculator). Pause for a second and release. Check for **42**. If Skydive is still unavailable after 12 seconds, release and press Home.
+1. Hold Voice and **leave the mouse and trackpad alone**. HoldToTask moves the pointer to **Open Skydive** and leaves it there after clicking. If **Control computer** appears first, keep holding Voice while HoldToTask checks for **Speak to Skydive**. Wait for the native cue to finish and confirm Skydive is listening. Say “只用计算器算四十加二” (calculate 40 + 2 in Calculator). Pause for a second and release. Check for **42**. If Skydive is still unavailable after 12 seconds, release and press Home.
 2. Hold again and say “请只回答，熊猫喜欢吃竹子” (reply only with “Pandas love eating bamboo”). Release. Listen for one reading and press Menu to replay. A new hold interrupts the reading.
 3. Press Home and listen for two falling notes. If you miss the sound, check the Dock and quit Skydive there if needed. Closing HoldToTask alone can leave Skydive running.
 
+<a name="standby"></a>
 ## 7. Choose how to start next time
 
 For manual startup, run `bash "$HOME/HoldToTask/scripts/start.command"`. If the controller is already open, the script preserves its current mode.
@@ -150,22 +151,23 @@ bash "$HOME/HoldToTask/scripts/login-standby.sh" enable
 bash "$HOME/HoldToTask/scripts/login-standby.sh" status
 ```
 
-Look for `启动项已安装=yes 当前登录已加载=yes 免确认偏好=1`. Confirm readiness in the waveform menu. Leave `~/小米遥控器/启动遥控器.command` in place. To turn off future login startup, run `bash "$HOME/HoldToTask/scripts/login-standby.sh" disable`. Running apps keep their current state.
+Look for `启动项已安装=yes 当前登录已加载=yes 免确认偏好=1`. Confirm readiness in the waveform menu. If the remote was ready before the Mac locked or slept, HoldToTask checks the desktop, permissions and audio again on return. [Verify standby after unlocking](USAGE.en.md#wake) before starting a fresh hold. Leave `~/小米遥控器/启动遥控器.command` in place. To turn off future login startup, run `bash "$HOME/HoldToTask/scripts/login-standby.sh" disable`. Running apps keep their current state.
 
 <a name="upgrade"></a>
-## Upgrade to 0.2.4 or roll back
+## Upgrade to 0.2.5 or roll back
 
 1. Keep your existing source and working app until the new build succeeds. For a separate checkout, use the commands below. Choose a different unused folder if that path exists.
 
 ```bash
-git clone --branch v0.2.4 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.2.4" &&
-cd "$HOME/HoldToTask-0.2.4" &&
-bash scripts/build-app.sh
+git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.2.5" &&
+cd "$HOME/HoldToTask-0.2.5" &&
+bash scripts/build-app.sh &&
+plutil -extract CFBundleShortVersionString raw dist/HoldToTask.app/Contents/Info.plist
 ```
 
-2. Quit Skydive. If you use login standby, record its status and disable it temporarily using step 7. Quit the controller with **关闭 HoldToTask**.
-3. In Finder, open `~/Applications`. Move the old **HoldToTask.app** into a new backup folder outside Applications. Keep its name. Copy the newly built `~/HoldToTask-0.2.4/dist/HoldToTask.app` to `~/Applications`. If your original installation is system-wide, check that location before adding a second copy.
-4. Run `bash "$HOME/HoldToTask-0.2.4/scripts/start.command" --check`. [Recheck permissions](#permissions) because rebuilding locally can change the app’s signature. Confirm the two new menu labels, repeat the voice test and restore standby if desired. Use the new checkout path in any script commands.
+2. Check for version `0.2.5`. Press Home to quit Skydive and choose **关闭 HoldToTask** to quit the controller. You can keep your existing login settings.
+3. In Finder, open `~/Applications`. Move the old **HoldToTask.app** into a new backup folder outside Applications. Keep its name. Copy the newly built `~/HoldToTask-0.2.5/dist/HoldToTask.app` to `~/Applications`. If your original installation is system-wide, check that location before adding a second copy.
+4. Run `bash "$HOME/HoldToTask-0.2.5/scripts/start.command" --check`. If **原生语音联调…** (Native voice control) is already selected, turn it off before you [recheck permissions](#permissions). A local build can change the app’s signature. Quit and reopen the installed controller to restore your previous standby choice. Repeat the voice test and [check wake and standby](USAGE.en.md#wake). Use the new checkout path in any script commands.
 5. To roll back, quit Skydive and the controller. Move the new bundle aside, return the backed-up app to its original path and check its permissions again. Keep the bridge pairing and working driver settings.
 
 [Daily use and troubleshooting](USAGE.en.md) · [中文安装指南](INSTALL.zh-CN.md)

@@ -15,6 +15,8 @@ final class Menu: NSObject, NSApplicationDelegate {
     private var setupTask: Timer?
     private var standbyTask: Timer?
     private var standbyReturn = StandbyReturn()
+    private var needsFreshTurn = false
+    private var restoreRead = true
     private var installed = false
     private let status = NSMenuItem()
     private let mode = NSMenuItem()
@@ -56,6 +58,9 @@ final class Menu: NSObject, NSApplicationDelegate {
     private var automaticSession = false
     private var testedListener = false
     private var lookup: WakeLookup?
+    private var background = BackgroundWake()
+    private var probingBackground = false
+    private var lastDispatch: Int?
     private var launchEpoch = 0
     private var quitEpoch = 0
     private var captionToken = 0
@@ -122,7 +127,14 @@ final class Menu: NSObject, NSApplicationDelegate {
         observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) {
             [weak self] in self?.desktopReturned()
         }
-        schedule(0.55) { [weak self] in self?.pollTarget() }
+        schedule(0.55) { [weak self] in
+            guard let self else { return }
+            // Screen wake can precede login by minutes. Keep checking while
+            // suspended, even when the unlock notification was missed.
+            if self.standbyReturn.pending { self.desktopReturned() }
+            else if (self.live || self.captions) && !self.atDesktop { self.systemPause() }
+            self.pollTarget()
+        }
         trace("辅助功能 \(AXIsProcessTrusted()) · 输入监控 \(CGPreflightListenEventAccess()) · 麦克风 \(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)")
         trace("唤醒恢复 \(resumeEnabled) · 独立字幕偏好 \(preferOverlay)")
         if preferOverlay { trace("独立窗口权限 \(CGPreflightScreenCaptureAccess())") }
@@ -150,36 +162,38 @@ final class Menu: NSObject, NSApplicationDelegate {
     }
 
     private func systemPause() {
+        relay.setOpen(false)
+        // Preserve only the mode. A running target or an interrupted press
+        // must not suppress return to standby, or carry audio across a lock.
         var intent = standbyReturn
         intent.pause(optedIn: installed && directStandby,
-                     eligible: control.app == nil && !control.held && control.quitting == nil
-                        && !homeOnly && !observingKeys && setupTask == nil && Target.running.isEmpty,
+                     eligible: !homeOnly && !observingKeys && setupTask == nil,
                      ready: live || standbyTask != nil)
+        if live { restoreRead = captions }
         suspend()
+        needsFreshTurn = true
+        lastDispatch = nil
+        if control.clearSuspendedLaunch() { launchEpoch &+= 1 }
+        wakePause = WakePause()
+        awaitingLatePause = false
+        interruptionPress = nil
+        endGrace = nil
+        stableInputSince = nil
+        lastNativeMic = -.infinity
+        lastListening = -.infinity
         standbyReturn = intent
         if intent.pending { trace("系统暂停 · 等待返回桌面") }
     }
 
     private func desktopReturned() {
         guard standbyReturn.pending else { return }
-        // The screen may light before the user is unlocked. Recheck the GUI
-        // session, the saved choice and our own mode after the transition.
-        for wait in [0.5, 2.0, 5.0] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-                guard let self, self.standbyReturn.pending else { return }
-                let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-                let active = session?["kCGSSessionOnConsoleKey"] as? Bool == true
-                    && session?["CGSSessionScreenIsLocked"] as? Bool != true
-                    && CGDisplayIsAsleep(CGMainDisplayID()) == 0
-                let idle = !self.live && !self.observingKeys && !self.homeOnly && !self.control.held
-                    && self.standbyTask == nil && self.setupTask == nil && self.control.app == nil
-                    && Target.running.isEmpty
-                let optedIn = self.installed && self.directStandby
-                guard self.standbyReturn.takeIfReady(optedIn: optedIn, atDesktop: active, idle: idle) else { return }
-                self.trace("返回桌面 · 重新检查待命条件")
-                self.beginStandby()
-            }
-        }
+        let idle = !live && !captions && !observingKeys && !homeOnly && !control.held
+            && standbyTask == nil && setupTask == nil
+        let optedIn = installed && directStandby
+        let active = atDesktop && control.quitting == nil
+        guard standbyReturn.takeIfReady(optedIn: optedIn, atDesktop: active, idle: idle, now: now) else { return }
+        trace("返回桌面 · 重新检查待命条件")
+        beginStandby()
     }
 
     private func cancelStandby() {
@@ -193,13 +207,11 @@ final class Menu: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] timer in
             guard let self, self.standbyTask === timer else { timer.invalidate(); return }
             guard self.directStandby else { self.cancelStandby(); return }
-            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-            if session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+            guard self.atDesktop else {
                 self.systemPause()
                 return
             }
-            let permitted = session?["kCGSSessionOnConsoleKey"] as? Bool == true
-                && AXIsProcessTrusted() && CGPreflightListenEventAccess()
+            let permitted = AXIsProcessTrusted() && CGPreflightListenEventAccess()
                 && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
             let busy = self.control.held || self.control.quitting != nil || self.observingKeys
                 || self.homeOnly || self.setupTask != nil
@@ -341,7 +353,11 @@ final class Menu: NSObject, NSApplicationDelegate {
         let seen = watch.inspect(instances, terminated: tracked?.isTerminated == true, now: now)
         if seen != control.app {
             if seen == nil { tracked = nil }
-            withdrawLookup()
+            // A late process appearance can satisfy the current hold. Revoke
+            // the pending click without cancelling that hold's mic checks.
+            background.reset()
+            lookup?.cancel()
+            lookup = nil
             launchEpoch &+= 1
             quitEpoch &+= 1
             clearPrompts()
@@ -463,15 +479,17 @@ final class Menu: NSObject, NSApplicationDelegate {
             alert.informativeText = """
             桥接输出须独占 BlackHole 2ch，2ch 和 16ch 采样率须相同，建议均为 48 kHz。
             控制器只把本轮声音转给 BlackHole 16ch，其他使用 16ch 输入的应用也可能听到。
-            按住语音键将唤醒 Skydive 并可能使用额度。主页键会退出 Skydive。
+            按住语音键会将 ChatGPT 切到前台，将指针移到核验过的 Skydive 按钮并点击一次。操作期间请勿移动鼠标。接通可能使用额度。主页键会退出 Skydive。
             \(resumeEnabled ? "唤醒时遇到可核实的套餐余量暂停，将尝试恢复一次语音。" : "语音暂停时需手动恢复。")
             \(preferOverlay ? "已选独立字幕识别。松手后在本机识别并朗读 Skydive 的回复。附近的人也可能听到内容。" : "独立字幕识别默认关闭。")
+            若刚打开的是文字输入框，持续按住会尝试按一次「Speak to Skydive」。只在确认聆听后送音。
             需辅助功能、输入监控及麦克风权限。只读取桥接日志新增的语音状态，数据不保存。
             """
             alert.addButton(withTitle: "启用联调")
             alert.addButton(withTitle: "取消")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        guard atDesktop else { systemPause(); return }
         if observingKeys || homeOnly { stopKeys() }
         guard keys.start() else { report("请检查辅助功能和输入监控权限"); return }
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
@@ -489,8 +507,10 @@ final class Menu: NSObject, NSApplicationDelegate {
         automaticSession = automatic
         liveItem.state = .on
         fast = schedule(0.06) { [weak self] in self?.tick() }
-        if (automatic || CommandLine.arguments.contains("--read-questions")) && !captions { toggleRead() }
-        if preferOverlay && !useOverlay && CGPreflightScreenCaptureAccess() {
+        if (automatic ? restoreRead : CommandLine.arguments.contains("--read-questions")) && !captions {
+            toggleRead()
+        }
+        if captions && preferOverlay && !useOverlay && CGPreflightScreenCaptureAccess() {
             enableOverlay()
         }
         report(automatic ? "正在核对遥控器音频通道" : "原生语音联调中 · 按住语音键")
@@ -587,6 +607,7 @@ final class Menu: NSObject, NSApplicationDelegate {
         perform(control.quit())
     }
     private func key(_ event: BridgeKeyEvent) {
+        guard atDesktop else { systemPause(); return }
         if event == .lost {
             if live { inputFailed("按键监听失效") }
             else { suspend(); report("按键监听失效，请重新启用") }
@@ -642,6 +663,8 @@ final class Menu: NSObject, NSApplicationDelegate {
             report("请持续按住，正在核验遥控器语音流")
             perform(wake.down(&control, at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)))
             let n = control.press
+            lastDispatch = nil
+            background.begin(control.app, press: n)
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
                 guard let self, self.control.press == n, self.control.phase == .waiting else { return }
                 if self.lookup != nil {
@@ -650,6 +673,9 @@ final class Menu: NSObject, NSApplicationDelegate {
                     return
                 }
                 self.perform(self.control.waitExpired(n))
+                if self.lastDispatch == n, self.control.app == nil {
+                    self.report("已发送唤醒请求，未检测到 Skydive 启动")
+                }
             }
         case .up:
             withdrawLookup()
@@ -783,6 +809,7 @@ final class Menu: NSObject, NSApplicationDelegate {
 
     private func tick() {
         guard live else { return }
+        if control.held && !atDesktop { systemPause(); return }
         if recovery.pending { recoverInput(); return }
         guard relay.isRunning else { inputFailed("回环已停止"); return }
         if recovery.stalled(healthy: relay.healthy, at: now) {
@@ -798,6 +825,11 @@ final class Menu: NSObject, NSApplicationDelegate {
             let effects = wake.poll(control, at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW),
                                     stream: stream.witness.active,
                                     exclusiveWriter: relay.sourceActive && !relay.isOpen, signal: signal)
+            if let target = control.app, lookup == nil, !probingBackground,
+               background.needsCheck(target: target, press: control.press, at: now),
+               heldForLaunch(control.press) {
+                checkBackground(target, press: control.press)
+            }
             if !effects.isEmpty {
                 guard AudioCheck.read(pid: nil).speakerReady else {
                     perform(control.launchFailed())
@@ -853,6 +885,7 @@ final class Menu: NSObject, NSApplicationDelegate {
     }
 
     private func readState() {
+        guard !live || !needsFreshTurn || control.held else { return }
         guard !reading, control.quitting == nil, let target = control.app, !quittingSound,
               (live && (control.phase == .waiting || control.phase == .talking))
                 || ((captions || live) && !control.held && !completionSound) else { return }
@@ -909,6 +942,20 @@ final class Menu: NSObject, NSApplicationDelegate {
                 return
             }
             if control.phase == .waiting {
+                if wakePause.startVoice(press: press, target: target, at: now,
+                    snapshot: snapshot, inputActive: route || awaitingLatePause,
+                    heldStream: stream.witness.active && relay.sourceActive && !relay.isOpen) {
+                    guard heldForLaunch(press), !AudioCheck.read(pid: target.pid).appUsesLoopback,
+                          Target.resolve(target) != nil,
+                          let mic = CaptionProbe.initialMicrophone(pid: target.pid),
+                          Target.resolve(target) != nil, heldForLaunch(press) else {
+                        trace("未核实初始语音按钮，不操作")
+                        return
+                    }
+                    let status = AXUIElementPerformAction(mic, kAXPressAction as CFString)
+                    trace(status == .success ? "已请求 Speak to Skydive，等待聆听" : "原生语音按钮未确认响应")
+                    return
+                }
                 if resumeEnabled && wakePause.consume(press: press, target: target, at: now,
                     eligible: snapshot.includedPause && snapshot.blocked,
                     holding: control.held && !relay.isOpen) {
@@ -943,6 +990,7 @@ final class Menu: NSObject, NSApplicationDelegate {
                 if snapshot.blocked { report("请查看屏幕上的提示") }
                 else if !signal { report("等待本次遥控器语音流") }
                 else if !sender { report("等待桥接输出到专用通道") }
+                else if !route && snapshot.voiceStartAvailable { report("已识别文字输入框，等待原生语音") }
                 else if !route && snapshot.nativeLauncher { report("语音已连接，正在核验系统音频采集") }
                 else if !route && !snapshot.readable { report("尚未识别 Skydive 语音窗口") }
                 else if !route { report("等待 Skydive 开启麦克风") }
@@ -1031,7 +1079,7 @@ final class Menu: NSObject, NSApplicationDelegate {
     // A signed, cold-launched Skydive window is required. Never post Return,
     // a global shortcut or a generic Continue action.
     private func resumeOnWake(_ target: Instance) -> Bool {
-        guard live, !relay.isOpen, relay.sourceActive, Target.resolve(target) != nil,
+        guard live, atDesktop, !relay.isOpen, relay.sourceActive, Target.resolve(target) != nil,
               let mic = CaptionProbe.includedWakeMicrophone(pid: target.pid),
               CGEventSource.keyState(.hidSystemState, key: 105),
               CGEventSource.keyState(.hidSystemState, key: 96),
@@ -1124,7 +1172,7 @@ final class Menu: NSObject, NSApplicationDelegate {
             case .requestQuit(let target):
                 requestQuit(target)
             case .exitSound:
-                guard now - lastExitCue > 2 else { continue }
+                guard atDesktop, now - lastExitCue > 2 else { continue }
                 lastExitCue = now
                 report("Skydive 已退出")
                 quittingSound = true
@@ -1137,7 +1185,7 @@ final class Menu: NSObject, NSApplicationDelegate {
                 guard live, n == control.press, control.held, control.phase == .talking else { continue }
                 speaker.cancel()
                 activePrompt = nil
-                guard now - lastListening < 0.45, stream.poll(at: now), stream.witness.active,
+                guard atDesktop, now - lastListening < 0.45, stream.poll(at: now), stream.witness.active,
                       relay.sourceActive, control.app.map(routeReady) == true else {
                     perform(control.interrupt())
                     report("声音状态已变化，请松开重试")
@@ -1145,6 +1193,7 @@ final class Menu: NSObject, NSApplicationDelegate {
                 }
                 relay.setOpen(true)
                 if relay.isOpen, let target = control.app {
+                    needsFreshTurn = false
                     feedback.began(target, press: n)
                     report("正在送音 · 松开结束")
                 }
@@ -1155,7 +1204,29 @@ final class Menu: NSObject, NSApplicationDelegate {
         }
     }
 
+    // A background sync helper can outlive a ChatGPT update without opening
+    // a voice window. A live or ambiguous session never enters this path.
+    private func checkBackground(_ target: Instance, press: Int) {
+        probingBackground = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let idle = Target.mayOpen(target)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.probingBackground = false
+                guard self.control.press == press, self.control.app == target,
+                      self.lookup == nil, self.heldForLaunch(press) else { return }
+                if self.background.observe(target: target, press: press, at: now, windowless: idle) {
+                    self.trace("两次核实 Skydive 仅在后台，复用原进程请求打开")
+                    self.launch(existing: target)
+                } else {
+                    self.trace(idle ? "后台实例首检通过" : "未确认空闲后台实例，不点击")
+                }
+            }
+        }
+    }
+
     private func withdrawLookup() {
+        background.reset()
         guard let lookup else { return }
         self.lookup = nil
         launchEpoch &+= 1
@@ -1171,9 +1242,11 @@ final class Menu: NSObject, NSApplicationDelegate {
             wake.qualified(at: clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), signal: relay.signalTime)
     }
 
-    private func launch() {
-        guard live, appVerified, Target.running.isEmpty, AudioCheck.read(pid: nil).loopbackDefault else {
-            perform(control.launchFailed()); return
+    private func launch(existing: Instance? = nil) {
+        guard live, appVerified, lookup == nil, control.app == existing,
+              Target.matches(existing), AudioCheck.read(pid: nil).loopbackDefault else {
+            perform(existing == nil ? control.launchFailed() : control.interrupt())
+            return
         }
         launchEpoch &+= 1
         let epoch = launchEpoch
@@ -1181,11 +1254,20 @@ final class Menu: NSObject, NSApplicationDelegate {
         let request = WakeLookup()
         lookup = request
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let entry = Sidebar.findForWake(cancelled: { request.cancelled }, reveal: { [weak self] show in
+            let entry = Sidebar.findForWake(existing: existing, focus: { [weak self] host in
+                DispatchQueue.main.sync {
+                    guard let self, self.lookup === request, !request.cancelled,
+                          self.launchEpoch == epoch, self.control.app == existing,
+                          Target.mayOpen(existing), self.heldForLaunch(press) else { return false }
+                    return host.activate(options: [])
+                }
+            }, cancelled: { request.cancelled }, reveal: { [weak self] show in
                 DispatchQueue.main.sync {
                     guard let self, self.lookup === request, !request.cancelled,
                           self.launchEpoch == epoch else { return false }
-                    let opened = Sidebar.press(show, as: .show) { self.heldForLaunch(press) }
+                    let opened = Sidebar.press(show, as: .show) {
+                        self.control.app == existing && Target.mayOpen(existing) && self.heldForLaunch(press)
+                    }
                     if opened { self.trace("已自动展开 ChatGPT 侧栏") }
                     return opened
                 }
@@ -1198,34 +1280,58 @@ final class Menu: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.lookup === request, !request.cancelled,
                       self.launchEpoch == epoch else { return }
-                self.lookup = nil
-                guard self.heldForLaunch(press) else {
-                    self.perform(self.control.launchFailed())
-                    self.report("按键或音频状态已变化，未唤醒")
+                guard let entry, let destination = entry.destination else {
+                    self.cancelOpen(existing, "未核实唯一可点击的 Skydive 入口")
                     return
                 }
-                guard let entry, Sidebar.press(entry.button, as: .launch, allowed: {
-                    self.heldForLaunch(press)
-                }) else {
-                    self.perform(self.control.launchFailed())
-                    self.report("未唤醒，请检查 ChatGPT 窗口后松开重试")
+                guard self.heldForLaunch(press),
+                      Sidebar.hover(destination, existing: existing, allowed: {
+                          self.control.app == existing && Target.matches(existing) && self.heldForLaunch(press)
+                      }) else {
+                    self.cancelOpen(existing, "按键、音频或窗口有变化，未移动指针")
                     return
                 }
-                self.wakePause.launched(press: press, at: now)
-                self.trace("已触发 ChatGPT 侧栏的 Skydive 按钮")
-                // Only undo our own successful reveal, immediately in this same transaction.
-                if let hide = entry.restore, Sidebar.press(hide, as: .hide, allowed: {
-                    self.live && self.atDesktop && self.launchEpoch == epoch && !request.cancelled
-                }) {
-                    self.trace("已恢复 ChatGPT 侧栏收起状态")
+                self.trace("已请求移动指针到 Skydive 按钮")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in
+                    guard let self, self.lookup === request, !request.cancelled,
+                          self.launchEpoch == epoch, self.control.press == press else { return }
+                    guard Sidebar.dispatch(destination, existing: existing, allowed: {
+                        self.control.app == existing && Target.matches(existing) && self.heldForLaunch(press)
+                    }) else {
+                        self.cancelOpen(existing, "指针、按键或窗口有变化，已取消点击")
+                        return
+                    }
+                    self.lookup = nil
+                    self.wakePause.launched(press: press, at: now)
+                    self.lastDispatch = press
+                    self.trace("已点击前台 Skydive 入口一次，等待启动回执")
+                    if existing == nil {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                            guard let self else { return }
+                            if self.launchEpoch == epoch && self.control.press == press { self.pollTarget() }
+                            self.perform(self.control.launchExpired(press))
+                        }
+                    }
+                    // Keep the button steady until the host receives the mouse-up.
+                    if let hide = entry.restore {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+                            guard let self, self.control.press == press, self.lastDispatch == press,
+                                  self.control.quitting == nil, self.live, self.atDesktop else { return }
+                            if Sidebar.press(hide, as: .hide, allowed: {
+                                self.atDesktop && !request.cancelled
+                            }) { self.trace("已请求恢复 ChatGPT 侧栏收起状态") }
+                        }
+                    }
                 }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            guard let self, self.launchEpoch == epoch else { return }
-            self.pollTarget()
-            self.perform(self.control.launchFailed())
-        }
+    }
+
+    private func cancelOpen(_ existing: Instance?, _ reason: String) {
+        lookup?.cancel()
+        lookup = nil
+        perform(existing == nil ? control.launchFailed() : control.interrupt())
+        report(reason)
     }
 
     private func requestQuit(_ target: Instance) {

@@ -56,6 +56,44 @@ struct VoiceWakeTests {
         #expect(c.down().contains(.launch))
     }
 
+    @Test func retryDuringOldClickTimeoutRequiresFreshAudioAndSkipsLateTarget() {
+        for lateTarget in [true, false] {
+            var c = Control(), gate = VoiceWake()
+            _ = gate.down(&c, at: start)
+            _ = gate.poll(c, at: first, stream: true, exclusiveWriter: true, signal: first)
+            #expect(gate.poll(c, at: ready, stream: true, exclusiveWriter: true, signal: first) == [.launch])
+            gate.reset(&c)
+            _ = c.up()
+            let offset: UInt64 = 15_000_000_000
+            _ = gate.down(&c, at: start + offset)
+            _ = gate.poll(c, at: first + offset, stream: true, exclusiveWriter: true, signal: first)
+            #expect(c.launchExpired(1).isEmpty)
+            #expect(c.phase == .waiting)
+            #expect(gate.poll(c, at: ready + offset, stream: true, exclusiveWriter: true, signal: first).isEmpty)
+            if lateTarget { _ = c.observe(target) }
+            let retry = gate.poll(c, at: ready + offset, stream: true, exclusiveWriter: true, signal: first + offset)
+            #expect(retry == (lateTarget ? [] : [.launch]))
+            #expect(gate.poll(c, at: ready + offset + 1, stream: true, exclusiveWriter: true, signal: first + offset).isEmpty)
+        }
+    }
+
+    @Test func withdrawingNewHoldPreservesHomeForPreviousClick() {
+        for reachedLookup in [true, false] {
+            var c = Control(), gate = VoiceWake()
+            _ = c.down(); _ = c.up() // submitted, no process yet
+            _ = gate.down(&c, at: start)
+            if reachedLookup {
+                _ = gate.poll(c, at: first, stream: true, exclusiveWriter: true, signal: first)
+                #expect(gate.poll(c, at: ready, stream: true, exclusiveWriter: true, signal: first) == [.launch])
+                WakeLookup().withdraw(&c)
+            }
+            gate.reset(&c)
+            _ = c.up()
+            _ = c.quit()
+            #expect(c.observe(target).contains(.requestQuit(target)))
+        }
+    }
+
     @Test func existingApplicationDoesNotRelaunchAndStillNeedsHoldForCue() {
         var c = Control(), gate = VoiceWake()
         _ = c.observe(target)

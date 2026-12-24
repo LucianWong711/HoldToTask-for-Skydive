@@ -7,6 +7,8 @@ public struct WakePause {
     private var instance: Instance?
     private var began = 0.0
     private var firstSeen: TimeInterval?
+    private var idleSince: TimeInterval?
+    private var closedForStart = false
     public init() {}
 
     public mutating func launched(press: Int, at time: TimeInterval) {
@@ -18,6 +20,39 @@ public struct WakePause {
     public func inScope(press: Int, target: Instance, at time: TimeInterval) -> Bool {
         self.press == press && time >= began && time - began < 10
             && (instance == nil || instance == target)
+    }
+
+    /// While the SwiftUI launcher is being constructed its panel can be
+    /// temporarily unclassifiable. Discard evidence during that interval.
+    /// A recognized pause, failure, or prior voice activity ends this path.
+    public mutating func startVoice(press: Int, target: Instance, at time: TimeInterval,
+                                    snapshot: CaptionSnapshot, inputActive: Bool,
+                                    heldStream: Bool) -> Bool {
+        let stop = inputActive || snapshot.listening || snapshot.includedPause ||
+            snapshot.prompt == CaptionProbe.resumeReminder ||
+            snapshot.prompt == CaptionProbe.voiceFailureReminder
+        let idle = heldStream && snapshot.readable && !snapshot.blocked &&
+            snapshot.prompt == nil && snapshot.voiceStartAvailable
+        return startVoice(press: press, target: target, at: time, idle: idle, stop: stop)
+    }
+
+    /// Some versions open a text composer first. A fresh launch can request
+    /// voice once, independently of the opt-in allowance pause that may follow.
+    public mutating func startVoice(press: Int, target: Instance, at time: TimeInterval,
+                                    idle: Bool, stop: Bool) -> Bool {
+        guard !closedForStart, !stop, inScope(press: press, target: target, at: time) else {
+            closedForStart = true
+            return false
+        }
+        instance = target
+        guard idle else { idleSince = nil; return false }
+        guard let start = idleSince, (0...0.65).contains(time - start) else {
+            idleSince = time
+            return false
+        }
+        guard time - start >= 0.18, time - began >= 0.35 else { return false }
+        closedForStart = true
+        return true
     }
 
     public mutating func consume(press: Int, target: Instance, at time: TimeInterval,

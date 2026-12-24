@@ -1,3 +1,5 @@
+import Foundation
+
 /// Only an installed copy with an explicit, persisted opt-in may arm itself.
 /// Inspection and authorization modes must remain passive.
 public enum Startup: Equatable {
@@ -21,21 +23,31 @@ public enum Startup: Equatable {
     }
 }
 
-
-/// Re-arm only after a system suspension of an opted-in standby session.
-/// A manual stop, a busy session or an invalid installation cancels this intent.
+/// A system pause may preserve the user's standby choice, never a press or
+/// session. Desktop notifications can be early, duplicated or absent.
 public struct StandbyReturn {
     public private(set) var pending = false
+    private var firstUnlocked: TimeInterval?
     public init() {}
     public mutating func pause(optedIn: Bool, eligible: Bool, ready: Bool) {
+        firstUnlocked = nil
         pending = optedIn && eligible && (pending || ready)
     }
-    public mutating func cancel() { pending = false }
-    public mutating func takeIfReady(optedIn: Bool, atDesktop: Bool, idle: Bool) -> Bool {
+    public mutating func cancel() { self = StandbyReturn() }
+
+    /// Require two recent positive observations. A screen wake alone cannot
+    /// unlock a session. Long waits for login should not consume the intent.
+    public mutating func takeIfReady(optedIn: Bool, atDesktop: Bool, idle: Bool,
+                                     now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard pending else { return false }
-        guard optedIn, idle else { pending = false; return false }
-        guard atDesktop else { return false }
-        pending = false
+        guard optedIn, idle else { cancel(); return false }
+        guard atDesktop, now.isFinite else { firstUnlocked = nil; return false }
+        guard let start = firstUnlocked, (0...2).contains(now - start) else {
+            firstUnlocked = now
+            return false
+        }
+        guard now - start >= 0.45 else { return false }
+        cancel()
         return true
     }
 }

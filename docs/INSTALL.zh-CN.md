@@ -70,7 +70,7 @@ swift --version
 把源码下载到个人主文件夹的 `HoldToTask`。如果这个目录已经存在，请先检查它的来源和内容，不要覆盖。
 
 ```bash
-git clone https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask"
+git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask"
 ```
 
 下面整块一起粘贴。命令先检查是否已有同名应用，再编译、本机签名并复制到个人「应用程序」。遇到旧应用会停止。无需 `sudo`。
@@ -112,7 +112,7 @@ open "$HOME/Applications/HoldToTask.app"
 
 | HoldToTask 权限 | 用途 |
 | --- | --- |
-| 辅助功能，部分系统显示「设备控制和数据访问」 | 识别 Skydive 状态并操作已核验的控件 |
+| 辅助功能，部分系统显示「设备控制和数据访问」 | 识别 Skydive 状态，核验 ChatGPT 窗口和启动按钮，移动指针并用系统鼠标点击 |
 | 输入监控 | 接收按键和松开事件，处理重复按键 |
 | 麦克风 | 读取 BlackHole 2ch 虚拟输入 |
 | 录屏与系统录音，可选 | 只在选择独立字幕识别时需要，允许录屏的区域应开启 |
@@ -135,31 +135,32 @@ open "$HOME/Applications/HoldToTask.app"
 
 **修改默认输入会影响其他应用。** 选择 2ch 的应用可能直接听见遥控器，选择 16ch 的应用可能听见获准转发的声音。通话或录屏前先停用联调并恢复自己的麦克风。HoldToTask 不做语音转文字，原生识别由 Skydive 完成。
 
-1. 点「刷新环境检查」，确认 16ch 是默认输入，内建扬声器就绪。保持 ChatGPT 已登录。只开一个 ChatGPT 主窗口时，可以收起侧栏测试自动唤醒。需要在唤醒时尝试恢复明确有余量的套餐内语音，可自行勾选「唤醒时恢复套餐内语音」。它只尝试一次，其他弹窗仍需本人处理。
+1. 点「刷新环境检查」，确认 16ch 是默认输入，内建扬声器就绪。登录 ChatGPT，只保留一个主窗口，置于前台并关闭弹窗。保持侧栏区域无遮挡。可以收起侧栏测试自动唤醒。需要在唤醒时尝试恢复明确有余量的套餐内语音，可自行勾选「唤醒时恢复套餐内语音」。它只尝试一次，其他弹窗仍需本人处理。
 2. 点「原生语音联调… → 启用联调」。需要朗读时确认「朗读 Skydive 回答和提问」已勾选。启用独立字幕后它会自动勾选，重复点击会关闭两项功能。**接下来会使用 Skydive 额度。**
-3. 按住语音键，等原生提示音结束、界面确认正在聆听，再说「只用计算器算四十加二」，停一秒松开。看到 **42** 后再次按住，确认聆听后说「在刚才结果上加五」，松开，预期 **47**。若停在 Paused，松手后自行决定是否恢复。若 12 秒仍没接通，先松手按小房子退出。
+3. 按住语音键，**先别碰鼠标或触控板**。指针会自动移到「打开 Skydive」按钮，点击后不会自动移回。若先出现「Control computer」，继续按住，让程序核验并按下「Speak to Skydive」。等原生提示音结束、界面确认正在聆听，再说「只用计算器算四十加二」，停一秒松开。看到 **42** 后再次按住，确认聆听后说「在刚才结果上加五」，松开，预期 **47**。若停在 Paused，松手后自行决定是否恢复。若 12 秒仍没接通，先松手按小房子退出。
 4. 若已开启独立字幕，按住说「请只回答，熊猫喜欢吃竹子」，松手听一次回答。按三横线重读，再按住语音键打断并追问。详见[两轮实测与排错](USAGE.zh-CN.md#read-aloud)。
 5. 按小房子，确认 Skydive 消失并听见退出音。若未退出，用 Skydive 自身的退出操作。仅关闭 HoldToTask 可能让 Skydive 继续聆听。
 
 <a name="upgrade"></a>
 
-## 从 0.2.3 升级到 0.2.4
+## 从 0.2.4 升级到 0.2.5
 
 已经配好遥控器、桥接和两路 BlackHole 的用户，只需要更新 HoldToTask。下面的步骤保留旧源码和原有登录脚本。
 
 1. 按小房子退出 Skydive，再在波形菜单选择「关闭 HoldToTask」。检查当前的安装位置是 `~/Applications/HoldToTask.app`。
-2. 在终端把 0.2.4 下载到新目录，构建并核对版本。若目录已经存在，先检查内容，不要覆盖旧工程。
+2. 在终端把 0.2.5 下载到新目录，构建并核对版本。若目录已经存在，先检查内容，不要覆盖旧工程。
 
 ```bash
-git clone --branch v0.2.4 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.2.4" &&
-cd "$HOME/HoldToTask-0.2.4" &&
+git clone --branch v0.2.5 --depth 1 https://github.com/lucianwongfm/HoldToTask-for-Skydive.git "$HOME/HoldToTask-0.2.5" &&
+cd "$HOME/HoldToTask-0.2.5" &&
 bash scripts/build-app.sh &&
 plutil -extract CFBundleShortVersionString raw dist/HoldToTask.app/Contents/Info.plist
 ```
 
-3. 看到 `0.2.4` 后，在访达按 ⇧⌘G 前往 `~/Applications`。将旧应用移到单独的备份文件夹，再把 `~/HoldToTask-0.2.4/dist/HoldToTask.app` 复制到 `~/Applications`。保持应用名不变，只运行新安装的这份。
-4. 打开新版，在波形菜单选择「检查并申请控制权限…」。本机签名会随构建变化。依次复查辅助功能、输入监控、麦克风和可选的录屏。若开关已开但未生效，在允许移除的列表中移除旧条目，重新添加安装版并开启。麦克风通过后才可能出现录屏申请。
-5. 按[两轮验证步骤](USAGE.zh-CN.md#read-aloud)测试。需要回退时，退出控制器，把新版移出安装位置，放回备份并重新检查授权。
+3. 看到 `0.2.5` 后，在访达按 ⇧⌘G 前往 `~/Applications`。将旧应用移到单独的备份文件夹，再把 `~/HoldToTask-0.2.5/dist/HoldToTask.app` 复制到 `~/Applications`。保持应用名不变，只运行新安装的这份。
+4. 打开新版。若波形菜单中的「原生语音联调…」已勾选，先取消勾选，再点「检查并申请控制权限…」。本机签名会随构建变化。依次复查辅助功能、输入监控、麦克风和可选的录屏。若开关已开但未生效，在允许移除的列表中移除旧条目，重新添加安装版并开启。麦克风通过后才可能出现录屏申请。检查结束后，关闭并重新打开安装版，让已配置的登录待命重新生效。
+5. 运行 `bash "$HOME/HoldToTask-0.2.5/scripts/start.command" --check` 检查安装。按[唤醒和解锁检查](USAGE.zh-CN.md#wake)和[两轮对话步骤](USAGE.zh-CN.md#read-aloud)测试。后文脚本示例中的源码目录相应改为 `$HOME/HoldToTask-0.2.5`。
+6. 若需回退，先退出 Skydive 和控制器，把新版移出安装位置，放回备份并重新检查授权。
 
 ## 7. 选择启动方式和回退
 
@@ -176,7 +177,7 @@ bash "$HOME/HoldToTask/scripts/login-standby.sh" enable
 bash "$HOME/HoldToTask/scripts/login-standby.sh" status
 ```
 
-状态应显示已安装和已加载均为 `yes`、免确认偏好为 `1`。这只证明登录项配置，实际是否待命请检查波形菜单。登录项会运行 `~/小米遥控器/启动遥控器.command`，不要移动它。锁屏或睡眠后控制器可能暂停，解锁后看菜单，必要时重新启用联调。
+状态应显示已安装和已加载均为 `yes`、免确认偏好为 `1`。这只证明登录项配置，实际是否待命请检查波形菜单。登录项会运行 `~/小米遥控器/启动遥控器.command`，不要移动它。如果锁屏或睡眠前已经待命，返回本人桌面后会再次检查权限与音频并尝试恢复。等菜单显示「遥控器待命」，再重新按住语音键。[如何检查解锁恢复](USAGE.zh-CN.md#wake)
 
 **取消登录启动**　执行后，已经运行的程序会保持当前状态。
 

@@ -105,6 +105,49 @@ private func good(_ c: inout Control, _ n: Int = 1) -> [Effect] {
     #expect(c.observe(one).isEmpty)
 }
 
+@Test func missingProcessDoesNotConsumeNextHoldOrItsDeadline() {
+    var c = Control()
+    #expect(c.down().contains(.launch))
+    let old = c.press
+    _ = c.waitExpired(old) // the 12 s hold limit precedes the 15 s click timeout
+    _ = c.up()
+    #expect(c.down().contains(.launch))
+    #expect(c.down().isEmpty)
+    #expect(c.waitExpired(old).isEmpty)
+    #expect(c.launchExpired(old).isEmpty)
+    #expect(c.phase == .waiting)
+    #expect(c.observe(one).isEmpty)
+    #expect(good(&c, old).isEmpty)
+    #expect(good(&c, old + 1) == [.openGate(old + 1)])
+    #expect(c.launchExpired(old + 1).isEmpty)
+    #expect(c.phase == .talking)
+}
+
+@Test func onlyLatestReleasedClickOwnsHomeUntilItsDeadline() {
+    for expired in [false, true] {
+        var c = Control()
+        _ = c.down(); _ = c.up()
+        _ = c.down(); _ = c.up()
+        _ = c.quit()
+        #expect(c.launchExpired(1).isEmpty)
+        #expect(c.down().isEmpty) // Home still applies to the second click
+        _ = c.up()
+        if expired { #expect(c.launchExpired(2).isEmpty) }
+        let effects = c.observe(one)
+        #expect(effects.contains(.requestQuit(one)) == !expired)
+    }
+}
+
+@Test func launchTimeoutStillCancelsItsOwnHold() {
+    var c = Control()
+    _ = c.down()
+    #expect(c.launchExpired(1).contains(.closeGate))
+    #expect(c.phase == .cancelled)
+    #expect(c.launchExpired(1).isEmpty)
+    _ = c.up()
+    #expect(c.quit().isEmpty)
+}
+
 @Test func transientMissingListIsNotExit() {
     var w = ExitWatch()
     #expect(w.inspect([one], terminated:false, now:0) == one)

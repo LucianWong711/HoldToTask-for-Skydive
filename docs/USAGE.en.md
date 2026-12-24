@@ -2,7 +2,7 @@
 
 [Project home](../README.en.md) · [Installation](INSTALL.en.md) · [中文使用指南](USAGE.zh-CN.md) · [Troubleshooting](#troubleshooting)
 
-**Hold Voice to talk. Release to listen. Press Home when you’re done.** With read-aloud enabled, HoldToTask 0.2.4 reads a recognized answer or question once per turn. If you missed a word, tap Menu.
+**Hold Voice to talk. Release to listen. Press Home when you’re done.** With read-aloud enabled, HoldToTask reads a recognized answer or question once per turn. If you missed a word, tap Menu.
 
 | RC003 button | What happens |
 | --- | --- |
@@ -17,14 +17,25 @@
 
 Start with the [installation guide](INSTALL.en.md) if you haven’t paired the RC003, set up the bridge and both BlackHole devices, or installed the app. The waveform menu in the Mac menu bar uses Chinese labels.
 
-1. Sign in to ChatGPT. Keep one main window open. You can leave the sidebar closed. HoldToTask looks for the Skydive button first. If necessary, it can open the sidebar once and try to close it again after triggering Skydive. A sidebar you opened stays open.
+1. Bring a single signed-in ChatGPT window to the front. Close dialogs and keep the sidebar area clear. You can leave the sidebar closed. HoldToTask looks for the Skydive button first. If necessary, it can open the sidebar once and try to close it again after triggering Skydive. A sidebar you opened stays open.
 2. Choose **刷新环境检查** (Refresh checks). Confirm the bridge sends audio to **BlackHole 2ch**, the Mac input is **BlackHole 16ch**, and both use **48 kHz**. Select the built-in speakers and unmute them.
 3. For replies in floating captions, select **识别独立字幕中的回答和提问…** (Recognize overlay replies) → **随语音控制开启** (Enable with voice control). Allow Screen Recording for the installed app. If macOS asks you to quit and reopen, do so and check the option again. A dash means the preference is saved for the next voice session.
 4. Leave **检测遥控器按键** (Button test) if active. Choose **原生语音联调…** (Native voice control) → **启用联调** (Enable). If the menu already shows **遥控器待命** (Remote ready), skip this step. Check that **朗读 Skydive 回答和提问** (Read replies aloud) is ticked. Enabling the overlay reader also turns on speech.
 
+<a name="wake"></a>
+## Wake and standby in 0.2.5
+
+- **Hold Voice and keep the mouse still.** Once HoldToTask detects the press and remote audio, it may bring ChatGPT to the front. It locates **Open Skydive** in a single main window, moves the pointer to the center of the button, then checks the window under the pointer with macOS and the button with Accessibility. It sends at most one system mouse click per hold and leaves the pointer in place. Wait until Skydive is listening before speaking.
+- **You see Control computer.** Keep holding Voice. If the newly opened English composer has only **Stop Skydive** and **Speak to Skydive**, HoldToTask verifies the controls and tries the latter once. Wait until Skydive is listening, speak, then pause for one second before releasing. If you released early and the text box stayed open, press Home and try a fresh hold. Review any other prompt yourself.
+- **The pointer moved but nothing opened.** If HoldToTask detects a covered button, a window change, a pointer that moved off target or a released Voice button, it cancels the pending click. Close any dialogs, release mouse buttons and modifier keys, then hold Voice again. A timeout from an earlier launch request won’t cancel the new hold.
+- **Skydive is running in the background.** Leave the process alone. If HoldToTask confirms twice that the same process has no windows and only the controller is capturing audio, holding Voice can ask ChatGPT to reopen Skydive. If you still see **Control computer**, the composer is open. Press Home to quit fully. If a voice window is already open, check whether it is listening or paused. The controller won’t force-quit a session to reopen it.
+- **After locking the Mac.** With [standby at login](INSTALL.en.md#standby) enabled and the remote ready before the lock, release Voice and unlock your own desktop. HoldToTask rechecks permissions, the bridge and audio before returning to standby. Unlocking alone won’t launch Skydive, resume the old hold or replay a command. If you turned voice control off manually, enable it again yourself.
+
+**Check recovery.** With standby at login enabled, press Home to quit Skydive. The waveform menu may show **Skydive 已退出** (Skydive has quit). Check that **原生语音联调…** (Native voice control) is still selected. Open the Apple menu  and choose **Lock Screen**. Keep your account signed in. Wait five seconds, then unlock your Mac. Wait for standby without touching the remote. Hold Voice once. When connected, say “用计算器算九乘八” (multiply nine by eight in Calculator). Release, check for **72** and press Home to quit. Connecting can use your voice allowance.
+
 ## Try two turns
 
-These Mandarin prompts were tested with an RC003. Stay by the screen the first time. The test uses Skydive voice allowance.
+These Mandarin prompts come from the 0.2.4 RC003 test. Stay by the screen the first time. The test uses Skydive voice allowance.
 
 1. Hold Voice. Wait for the native cue to finish and confirm that Skydive is listening. Say **“请只回答这句话，今天天气很好，适合去公园散步，记得带一瓶水。”** Release. Listen for the sentence about taking a walk and bringing water. Wait five seconds. It should play once.
 2. Tap Menu to hear it again. Midway through playback, hold Voice. The old audio should stop immediately. Once Skydive is listening, say **“请只回答，熊猫喜欢吃竹子。”** Release. Listen for the sentence about pandas eating bamboo. Press Home to quit.
@@ -44,11 +55,23 @@ The overlay reader processes only a verified Skydive window locally after releas
 | Symptom | What to check |
 | --- | --- |
 | Holding Voice does nothing | Check Bluetooth and the bridge. If Skydive is closed, tap Menu to wake the remote. Close ChatGPT dialogs and keep holding while HoldToTask retries the launcher lookup for up to seven seconds. If voice still hasn’t connected after about 12 seconds, release, press Home and check the app. |
+| The mouse opens Skydive but Voice doesn’t | Bring one ChatGPT window to the front. Close menus, floating panels and dialogs. Leave the button uncovered and release any mouse buttons or modifier keys. Confirm you installed 0.2.5. If it still fails, note the waveform menu status and ChatGPT version. |
+| No response after unlocking | Release Voice, check that you are on your own desktop, and verify standby at login, permissions and the bridge. If you disabled voice control manually, turn it on again. See [Check recovery](#wake). |
 | **正在自动恢复** (Recovering) | Release Voice. Wait for **遥控器监听已恢复** (Listener restored), then start a fresh hold. Recovery does not resend the earlier instruction. |
 | **Paused** | Release and inspect the prompt. If you choose to continue, resume the microphone on the Mac. The optional **唤醒时恢复套餐内语音** setting allows one resume attempt during a fresh launch for recognized English weekly or five-hour notices showing 1–50% remaining. Resuming uses your allowance. |
 | **Couldn’t start voice** | Press Home, check connectivity and try native Skydive voice directly before using the remote again. |
 | No answer or replay | Check both read-aloud settings, the built-in speakers and Screen Recording. The system audio-only permission is insufficient. Retry the short panda example above. |
 | Permissions stopped working after an upgrade | Choose **检查并申请控制权限…** (Check permissions). Verify Accessibility, Input Monitoring and Microphone for `~/Applications/HoldToTask.app`. For overlay reading, also check Screen Recording. Reopen the installed app. If an old entry remains, remove and re-add that app where macOS allows it. |
+
+### Check the target without clicking it
+
+If the menu shows **未核实唯一可点击的 Skydive 入口**, expand the sidebar. Run this command and switch back to ChatGPT within five seconds. Keep **Open Skydive** visible until the check finishes, then return to Terminal.
+
+```bash
+sleep 5 && "$HOME/Applications/HoldToTask.app/Contents/MacOS/HoldToTask" --click-check
+```
+
+**通过** means the button was stable and the point matched it during the check. **不可用** means you should check the foreground window, dialogs, obstructions and permissions. The check won’t move the pointer, click the button or launch voice. It can’t predict whether ChatGPT will respond. Terminal permissions may differ from those of the installed app.
 
 ## Return to normal audio
 

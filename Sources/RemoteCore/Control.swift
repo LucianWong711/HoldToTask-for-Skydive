@@ -24,7 +24,12 @@ public struct Control {
     public private(set) var phase: Phase = .idle
     public private(set) var quitting: Instance?
     public enum Phase: Equatable { case idle, waiting, talking, cancelled }
+    // Before up(), VoiceWake and WakeLookup withdraw any unsent request.
+    // Keep the most recent released click eligible for Home, independently
+    // of a new press that is still collecting evidence or finding the button.
     private var waitingForLaunch = false
+    private var releasedLaunch: Int?
+    private var launchPending: Bool { waitingForLaunch || releasedLaunch != nil }
     private var cancelPendingLaunch = false
     public init() {}
 
@@ -33,16 +38,15 @@ public struct Control {
         let previous = app
         app = target
         quitting = nil
+        let cancel = cancelPendingLaunch && launchPending
+        waitingForLaunch = false
+        releasedLaunch = nil
+        cancelPendingLaunch = false
         if target != nil {
-            let cancel = cancelPendingLaunch && waitingForLaunch
-            waitingForLaunch = false
-            cancelPendingLaunch = false
             if cancel { return quit() }
             if previous != nil { return interrupt() }
             return []
         }
-        waitingForLaunch = false
-        cancelPendingLaunch = false
         return interrupt() + [.exitSound]
     }
 
@@ -55,7 +59,7 @@ public struct Control {
         }
         press += 1
         phase = .waiting
-        if app == nil && !waitingForLaunch {
+        if app == nil {
             waitingForLaunch = true
             return [.closeGate, .cancelAudio, .launch]
         }
@@ -64,6 +68,10 @@ public struct Control {
 
     public mutating func up() -> [Effect] {
         guard held else { return [] }
+        if waitingForLaunch {
+            releasedLaunch = press
+            waitingForLaunch = false
+        }
         held = false
         phase = .idle
         return [.closeGate]
@@ -95,16 +103,38 @@ public struct Control {
         return interrupt() + [.alert("尚未确认收音，请松开并检查连接")]
     }
 
+    /// Drop a stale in-flight start on lock, but keep a Home request so
+    /// it still applies if the process appears late.
+    public mutating func clearSuspendedLaunch() -> Bool {
+        guard launchPending, !cancelPendingLaunch else { return false }
+        waitingForLaunch = false
+        releasedLaunch = nil
+        return true
+    }
+
+    /// A dispatched click can time out after release, even while a new hold
+    /// is waiting for its first audio sample. Expire only the matching click.
+    public mutating func launchExpired(_ n: Int) -> [Effect] {
+        if releasedLaunch == n {
+            releasedLaunch = nil
+            if !waitingForLaunch { cancelPendingLaunch = false }
+            return []
+        }
+        guard n == press else { return [] }
+        return launchFailed()
+    }
+
+    /// Synchronous failure or withdrawal of the current hold only.
     public mutating func launchFailed() -> [Effect] {
         guard waitingForLaunch else { return [] }
         waitingForLaunch = false
-        cancelPendingLaunch = false
+        if releasedLaunch == nil { cancelPendingLaunch = false }
         return interrupt() + [.alert("唤醒未成功，请检查 Skydive")]
     }
 
     public mutating func quit() -> [Effect] {
-        guard quitting == nil, app != nil || waitingForLaunch else { return [] }
-        if waitingForLaunch { cancelPendingLaunch = true }
+        guard quitting == nil, app != nil || launchPending else { return [] }
+        if launchPending { cancelPendingLaunch = true }
         var effects = interrupt()
         if let app {
             quitting = app
