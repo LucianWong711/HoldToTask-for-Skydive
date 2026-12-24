@@ -1,6 +1,6 @@
 # HoldToTask for Skydive 使用与排错
 
-[项目首页](../README.md) · [English](USAGE.en.md) · [回复朗读](#read-aloud) · [首次安装](INSTALL.zh-CN.md) · [没有 F13–F15 的键盘](#bridge-helper) · [故障速查](#troubleshooting) · [还原与卸载](#uninstall)
+[中文首页](../README.zh-CN.md) · [English](USAGE.en.md) · [回复朗读](#read-aloud) · [首次安装](INSTALL.zh-CN.md) · [没有 F13–F15 的键盘](#bridge-helper) · [故障速查](#troubleshooting) · [还原与卸载](#uninstall)
 
 ## 每次使用只要记住三个键
 
@@ -205,4 +205,4 @@ sleep 5 && "$HOME/Applications/HoldToTask.app/Contents/MacOS/HoldToTask" --click
 4. 在「隐私与安全性」撤销不再需要的应用权限。将个人应用程序中的 HoldToTask 和本项目的启动脚本移至废纸篓。确认没有需要保留的改动后，再决定是否删除源码。保留 ChatGPT 管理的 Skydive 文件。
 5. 桥接和 BlackHole 是独立软件。仍在使用时可以保留。确需卸载驱动时按 [BlackHole 上游说明](https://github.com/ExistentialAudio/BlackHole#uninstallation-instructions)操作，避免误删其他音频设备。
 
-如仍有问题，请按[贡献指南](../CONTRIBUTING.md)整理脱敏后的复现步骤。
+如仍有问题，请按[贡献指南](../CONTRIBUTING.md#zh-cn)整理脱敏后的复现步骤。

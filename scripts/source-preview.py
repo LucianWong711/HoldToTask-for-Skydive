@@ -16,6 +16,7 @@ paths = [Path(x) for x in (
     "Package.swift",
     "README.md",
     "README.en.md",
+    "README.zh-CN.md",
     "Resources/Info.plist",
     "SECURITY.md",
     "Sources/HoldToTask/Menu.swift",

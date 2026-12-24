@@ -1,3 +1,60 @@
+# Privacy and security
+
+[Installation](docs/INSTALL.en.md) · [Usage and troubleshooting](docs/USAGE.en.md) · [Report a problem](#report-a-problem) · [简体中文](#zh-cn)
+
+**Releasing Voice stops HoldToTask from forwarding audio. Skydive can keep working and using your allowance.** If Skydive takes an unexpected action, use its stop control first, then quit Skydive and check the result. Pressing Home requests a quit. Two falling notes mean HoldToTask detected that the process ended. Quitting cannot undo actions already taken. See [OpenAI’s guide to using Skydive on a Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac).
+
+## Where your audio goes
+
+1. Open Voice Bridge (小米遥控器桥接) receives Bluetooth audio from the remote and sends it to BlackHole 2ch. **HoldToTask continuously reads this virtual input while native voice control or standby at login is active.** The microphone indicator may light up.
+2. The [controller](Sources/HoldToTask/Menu.swift) checks that you’re holding Voice, the bridge is streaming, the virtual devices are configured and Skydive is listening. Once those checks pass, the [audio relay](Sources/RemoteCore/AudioRelay.swift) sends sound to BlackHole 16ch. Releasing Voice stops forwarding and clears the pending audio buffer. Disabling voice control also stops reading the virtual input.
+3. Skydive receives audio through the Mac’s default input. HoldToTask processes audio in memory. It does not record audio files or transcribe speech, and has no network client of its own to upload audio, screenshots or telemetry. **This describes HoldToTask only.** ChatGPT and Skydive have their own network access, voice processing and computer control capabilities. Review your account settings, permissions and the applicable [privacy policy](https://openai.com/policies/privacy-policy/).
+
+**Other apps can read both virtual devices.** An app that selects 2ch directly may receive the raw bridge audio. Meeting apps, recorders and websites that follow the default input may receive your commands on 16ch. Close unrelated microphone sessions first. Keep system output off both virtual devices. Restore your previous default input when you’re done if needed.
+
+## Permissions and automation
+
+macOS may grant broader access than the code uses. Grant permissions only to copies of the apps you’ve verified. The bridge and HoldToTask run separately. Manage each in [System Settings → Privacy & Security](https://support.apple.com/guide/mac-help/mchl211c911f/mac).
+
+| HoldToTask permission | What it does and where the limits are |
+| --- | --- |
+| Input Monitoring | The [event listener](Sources/RemoteCore/BridgeKeys.swift) receives key presses and releases in the current session. It matches unmodified F13, F14 and F15 from the bridge and filters matching F5 repeats while you hold Voice. It does not log typed text. Event flags and process IDs cannot establish who is using the remote. |
+| Accessibility | The controller can open ChatGPT, locate the [Skydive button in its sidebar](Sources/HoldToTask/Sidebar.swift) and activate it. It can use the sidebar controls in the toolbar of a verified window and only tries to close a sidebar it opened during this attempt. It reads [Skydive controls and some static text](Sources/RemoteCore/CaptionProbe.swift) to detect listening, pauses, errors and questions. Voice control still needs those checks when read-aloud is off. |
+| Microphone | HoldToTask reads audio from BlackHole 2ch. macOS grants the permission per app. HoldToTask selects the device. |
+| [Screen & System Audio Recording](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac), optional | Only overlay recognition needs screen recording access. HoldToTask can still read questions available through Accessibility without it. |
+
+**Opening Skydive.** Version 0.2.5 may bring ChatGPT to the front and move the pointer to the verified **Open Skydive** button. Before sending a system mouse click, the controller rechecks the current hold, pointer position, frontmost window and the Accessibility element under the pointer. It cancels the click if any check fails. It clicks the launcher at most once per hold and leaves the pointer in place. A window can still change between the check and the click, causing an unintended click. Keep just one ChatGPT main window open, dismiss dialogs and leave the mouse and trackpad alone during wake-up.
+
+**Background sessions and screen lock.** HoldToTask does not automatically terminate a background Skydive process. Locking the Mac suspends button monitoring and audio forwarding. If standby at login is enabled, standby can resume after you unlock the Mac. You must hold Voice again to forward audio.
+
+**Reading overlay replies.** The controller checks the list of onscreen windows and matches by process, layer and position. With **识别独立字幕中的回答和提问…** (Recognize overlay replies) enabled during voice control, it tries to [capture a single transparent Skydive window](Sources/HoldToTask/OverlayReader.swift) only when it detects a matching prompt, Voice is released and forwarding is off. This window can be as large as the primary display. Capture excludes child windows, the pointer and audio. If the controller cannot isolate the window, it skips capture without falling back to the desktop.
+
+Apple’s Vision framework recognizes text locally. HoldToTask does not write the image or text to a file. It keeps the spoken reply in memory for replay during the current turn for up to ten minutes. Holding Voice again, quitting the session or turning off read-aloud clears the replay text. Temporary fingerprints can persist across turns to prevent old captions from triggering another reading.
+
+**What others can hear.** Read-aloud covers ordinary answers and questions, which may contain private information. The [local filter](Sources/RemoteCore/SpokenReply.swift) skips content with common markers for sensitive information such as passwords, verification codes and payment authorizations. Recognition and filtering can make mistakes. Avoid enabling read-aloud in public and stay at the screen for consequential actions. The controller never acts on captions or approves requests based on them.
+
+[Speech and chimes](Sources/HoldToTask/Speaker.swift) use the built-in speakers. People nearby can hear them. Turning off **朗读 Skydive 回答和提问** (Read replies aloud) in the menu also disables overlay recognition. Standby at login requests Accessibility-based read-aloud. Overlay recognition has its own setting.
+
+**Starting native voice.** If you keep holding Voice and a newly opened Skydive window shows the recognized English text composer, the controller tries **Speak to Skydive** once. This can start using your voice allowance. Releasing Voice only stops forwarding. Press Home to request a quit.
+
+**Resuming voice.** The **唤醒时恢复套餐内语音** (Resume included voice on wake) option is off by default. If enabled, the controller may press the Skydive microphone button once shortly after the current hold wakes Skydive. It must first detect a [specific English weekly or five-hour allowance message](Sources/RemoteCore/WakePause.swift) repeatedly. The controller matches 1% through 50% remaining. This range is a recognition rule in HoldToTask. Resuming voice continues to use your allowance. Check your account for actual usage. HoldToTask does not click generic Continue buttons or approve purchases, system permissions or task confirmations.
+
+## What stays on your Mac
+
+- **Bridge logs.** The [stream status check](Sources/RemoteCore/StreamWitness.swift) starts at the end of `~/Library/Logs/XiaomiRemoteBridgeMac/runtime.log` and checks new lines in memory for start, stop and error markers. The bridge maintains this log, which may contain device information. HoldToTask does not copy or forward it.
+- **Diagnostics.** Explicitly enabling `--field-trace` prints timestamps, permissions, button and forwarding states, notification categories and similar diagnostics to standard output. It omits speech and verbatim replies. Terminal history, redirected output, system diagnostics and third-party apps may keep separate records.
+- **Preferences and login items.** Local preferences store settings for voice recovery, overlay recognition and standby without confirmation. The [login script](scripts/login-standby.sh) can install `~/小米遥控器/启动遥控器.command` and `~/Library/LaunchAgents/local.holdtotask.standby.plist`. Run `bash scripts/login-standby.sh disable` to disable standby at future logins. You’ll still need to quit each running app separately.
+- **Button backups.** The [button configuration helper](scripts/configure-bridge.swift) previews changes by default. If `--apply` needs to make changes, it backs up the original button mapping, three switches, previously absent keys and the target configuration to `~/Library/Application Support/HoldToTask/bridge-0.4.0-rc003.plist`. This backup may include personal shortcuts. The `--restore` option checks the current configuration and removes the backup after a successful restore.
+
+To stop everything immediately, choose **退出 Skydive** (Quit Skydive) and **关闭 HoldToTask** (Quit HoldToTask) in the menu bar, then quit Open Voice Bridge. Quitting HoldToTask alone can leave Skydive running and the bridge sending shortcuts. Revoke any unneeded macOS permissions afterward.
+
+## Report a problem
+
+- **Suspected vulnerability.** If **Report a vulnerability** is available under **Security → Advisories** in this repository, follow [GitHub’s private reporting instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately). If the option is missing, use a public issue only to ask the maintainer for a private contact channel. Keep exploit steps, sensitive data and details of unpatched vulnerabilities private.
+- **General issue.** Include the version, enabled features, minimal steps to reproduce, expected behavior and actual result. Use a Calculator example or a simple color choice. Remove names, home directory paths, device identifiers, account details and session information. Never upload raw logs, settings backups, secrets, recordings, full screenshots or conversation history.
+
+<a name="zh-cn"></a>
+
 # 隐私与安全
 
 **松开语音键会停止 HoldToTask 转发声音，Skydive 仍可能继续工作和使用额度。** 看到意外操作时，先使用 Skydive 的停止控件，再退出 Skydive 并核对结果。小房子键会请求退出，下降双音表示检测到进程结束。退出无法撤回已经执行的操作。参阅 [OpenAI 的 Skydive 使用说明](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)。

@@ -71,7 +71,7 @@
 
 ## 4. 开发者复测
 
-在仓库根目录运行 `swift test`。若 Apple 命令行工具缺少 Testing 宏，请看[开发与验证说明](CONTRIBUTING.md)。默认跳过一个需要图形登录会话的[进程生命周期用例](Tests/RemoteCoreTests/WorkspaceTests.swift)。要包含它，可在本机运行 `HOLD_LOCAL_FIXTURE=1 swift test`，该用例会构建、打开、隐藏并退出独立的临时测试应用。
+在仓库根目录运行 `swift test`。若 Apple 命令行工具缺少 Testing 宏，请看[开发与验证说明](CONTRIBUTING.md#zh-cn)。默认跳过一个需要图形登录会话的[进程生命周期用例](Tests/RemoteCoreTests/WorkspaceTests.swift)。要包含它，可在本机运行 `HOLD_LOCAL_FIXTURE=1 swift test`，该用例会构建、打开、隐藏并退出独立的临时测试应用。
 
 用[模拟用例](Tests/RemoteCoreTests)覆盖提前松手、过期回执、断流、未知窗口、重复图层、额度不明、购买提示和敏感文字。真实场景没有出现时保留「未测」，不要用模拟结果填入实机记录。
 

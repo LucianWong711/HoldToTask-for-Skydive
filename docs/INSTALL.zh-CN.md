@@ -1,6 +1,6 @@
 # 在 Mac 上安装 HoldToTask for Skydive
 
-[项目首页](../README.md) · [English](INSTALL.en.md) · [从旧版升级](#upgrade) · [日常使用](USAGE.zh-CN.md)
+[中文首页](../README.zh-CN.md) · [English](INSTALL.en.md) · [从旧版升级](#upgrade) · [日常使用](USAGE.zh-CN.md)
 
 仓库名为 `HoldToTask-for-Skydive`。安装后，应用、菜单和权限列表里显示的名称均为 `HoldToTask`。
 目标是让一只小米蓝牙遥控器 2 Pro（RC003）控制 ChatGPT 中的 Skydive。先在屏幕前完成配对、按键和收音检查，再试语音。**按住送音，松手保留会话，按小房子退出。** Skydive 保持聆听时，安静也可能消耗额度。

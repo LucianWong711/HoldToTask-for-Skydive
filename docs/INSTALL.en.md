@@ -1,6 +1,6 @@
 # Install HoldToTask for Skydive on a Mac
 
-[English overview](../README.en.md) · [中文安装指南](INSTALL.zh-CN.md) · [Using the remote](USAGE.en.md) · [Upgrade to 0.2.5](#upgrade)
+[English overview](../README.md) · [Using the remote](USAGE.en.md) · [Upgrade to 0.2.5](#upgrade) · [中文安装指南](INSTALL.zh-CN.md)
 
 **Hold Voice to talk, release to let Skydive work, then press Home to quit.** An open session can use your allowance even when the room is quiet. Stay at the Mac for setup and close any sensitive windows before giving Skydive control.
 
@@ -10,7 +10,7 @@ The app appears as **HoldToTask** in the menu bar and in macOS permission lists.
 
 - Open [ChatGPT for Mac](https://chatgpt.com/download/) from `/Applications/ChatGPT.app`, sign in and open Skydive from the sidebar. Complete onboarding and try voice control once. Check [OpenAI’s Skydive requirements](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) for your macOS version, account and region. Leave ChatGPT’s managed `~/.codex/skydive/` folder in place.
 - Quit Skydive and leave ChatGPT signed in. In **System Settings → Sound**, note your current input and output so you can restore them later. Select the built-in speakers for output and sound effects, unmute them and raise the volume above zero. Headphones and external speakers fail the playback check.
-- The [tested setup](../VERIFICATION.zh-CN.md) used Apple silicon, macOS 27.2.1, Swift 6.4.2, a Xiaomi Bluetooth Remote 2 Pro (**RC003**), Open Voice Bridge 0.4.0 and BlackHole 0.7.1. The controller’s own 14.2 deployment target does not establish Skydive compatibility.
+- The [tested setup (field notes in Chinese)](../VERIFICATION.zh-CN.md) used Apple silicon, macOS 27.2.1, Swift 6.4.2, a Xiaomi Bluetooth Remote 2 Pro (**RC003**), Open Voice Bridge 0.4.0 and BlackHole 0.7.1. The controller’s own 14.2 deployment target does not establish Skydive compatibility.
 
 Use Spotlight (⌘ Space) to open Terminal. Run one code block at a time and stop if an error appears. In Finder, ⇧⌘G lets you enter a path such as `~/Applications`.
 
@@ -32,11 +32,12 @@ If a value differs, stop and check the [BlackHole project](https://github.com/Ex
 
 In **Audio MIDI Setup → Window → Show Audio Devices**, select each BlackHole device in turn. Set both formats to **48,000 Hz** and keep their original channel counts. No aggregate device is needed.
 
+<a name="bridge"></a>
 ## 3. Pair the remote and configure the bridge
 
 1. Open **System Settings → Bluetooth**. Hold **Home** (house) and **Menu** (three lines) together until the remote appears. Connect to the Xiaomi remote. Skip pairing if it is already connected.
 2. Open the downloaded disk image. Drag **小米遥控器桥接.app** into Applications and keep its original name. Eject the image and launch the installed bridge. Allow Bluetooth. In **设置 → 权限** (Settings → Permissions), request **Input Monitoring** and **Accessibility** for the bridge. Approve them in System Settings, quit the bridge fully and reopen it.
-3. Check that the bridge is enabled and identifies **RC003 Pro**. In **设置 → 连接 → 虚拟麦克风 → 语音输出**, select **BlackHole 2ch**. Disable Mac Fn compatibility, double-clicking Voice to toggle the bridge, and the bridge’s own login launch. Remote-only use does not require the bridge to access the Mac microphone.
+3. Check that the bridge is enabled and identifies **RC003 Pro**. In **Settings → Connection → Virtual microphone → Voice output** (设置 → 连接 → 虚拟麦克风 → 语音输出), select **BlackHole 2ch**. Disable Mac Fn compatibility, double-clicking Voice to toggle the bridge, and the bridge’s own login launch. Remote-only use does not require the bridge to access the Mac microphone.
 4. Under **设置 → 按键**, enable custom mappings. Select each button and use **录制自定义快捷键…** to record one key with no modifiers. Disable the remaining buttons to avoid controlling other windows by accident.
 
 | Remote button | Mapping | Expected behavior |
@@ -45,7 +46,7 @@ In **Audio MIDI Setup → Window → Show Audio Devices**, select each BlackHole
 | Home | F14 | Quit Skydive |
 | Menu | F15 | Replay the current turn’s spoken reply |
 
-**No F13–F15 keys?** Use an extended keyboard or build the project in step 4 and then follow the [optional mapping helper](USAGE.zh-CN.md#bridge-helper) before step 5. The helper replaces the entire custom mapping. It requires the signed 0.4.0 bridge, the RC003 Pro profile and a fully closed bridge. Its backup and restore functions have been tested in memory only.
+**No F13–F15 keys?** Use an extended keyboard or build the project in step 4 and then follow the [optional mapping helper](USAGE.en.md#bridge-helper) before step 5. The helper replaces the entire custom mapping. It requires the signed 0.4.0 bridge, the RC003 Pro profile and a fully closed bridge. Its backup and restore functions have been tested in memory only.
 
 <a name="build"></a>
 ## 4. Build and install the controller

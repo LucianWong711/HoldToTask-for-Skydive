@@ -1,6 +1,70 @@
+# Contributing to HoldToTask for Skydive
+
+[简体中文](#zh-cn)
+
+We welcome compatibility reports from real devices, corrections to the guides and focused fixes. If you’re new to the project, start with the [installation guide](docs/INSTALL.en.md) and [usage guide](docs/USAGE.en.md). For privacy or security concerns, read the [security policy](SECURITY.md) first.
+
+## Report a problem
+
+Use GitHub Issues for details you can share publicly. Try reproducing the problem with a made-up calculation or a choice between two colors. Remove usernames, device identifiers, customer information and private paths. Keep full logs, recordings, screenshots, authorization files and bridge preference backups out of the report.
+
+You can copy this table into your issue.
+
+| What to include | Example |
+| --- | --- |
+| Setup | Apple silicon, macOS and Swift versions, RC003, bridge and BlackHole versions |
+| Mode | First launch or standby at login, whether read-aloud, overlay recognition and automatic resume within your plan are enabled |
+| Audio | Bridge output to 2ch, default system input set to 16ch, both at 48 kHz, built-in speakers |
+| Steps | Hold Voice, wait for listening, ask for a calculation, release, hold again, quit |
+| Expected and actual results | Expected 47 on the second turn, still saw 42. Include a summary of any menu error and how often the problem occurred. |
+| Test coverage | Unit tests, simulated windows, physical button presses or live voice. Say what you couldn’t test. |
+
+## Make and test a change
+
+Work on a branch and keep the change focused. [RemoteCore](Sources/RemoteCore) contains the core logic. [HoldToTask](Sources/HoldToTask) handles menus, windows and devices. For new states, add tests for cases such as rejecting unknown windows, cancelling on release, losing the audio stream or losing permissions. Use synthetic test data. Keep real recordings, captions, desktop images and accounts out of fixtures.
+
+Run these commands from the repository root on macOS. The build script writes only to the workspace build directory and `dist` and signs the app locally.
+
+```bash
+swift test
+bash scripts/build-app.sh
+codesign --verify --strict dist/HoldToTask.app
+dist/HoldToTask.app/Contents/MacOS/HoldToTask --simulate
+swift scripts/configure-bridge.swift --self-test
+```
+
+One test requires a graphical login session and is skipped by default. Run `HOLD_LOCAL_FIXTURE=1 swift test` while signed in to your Mac to include it. The test creates and launches a temporary app, checks hiding and quitting, then cleans up. The simulation and bridge self-test leave Skydive closed and bridge settings unchanged.
+
+### If Apple Command Line Tools can’t find the Testing macros
+
+If the toolchain reports a missing XCTest module or Testing macro plugin, first check that you have matching Apple developer tools installed. The following command worked with the Command Line Tools used in testing. It includes the graphical session test. Remove `HOLD_LOCAL_FIXTURE=1` if you don’t have a graphical session. If the library is missing, check the selected toolchain and avoid downloading plugins from unknown sources.
+
+```bash
+(
+  set -eu
+  plugin="$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"
+  test -f "$plugin"
+  HOLD_LOCAL_FIXTURE=1 swift test --disable-xctest -Xswiftc -load-plugin-library -Xswiftc "$plugin"
+)
+```
+
+For changes involving Bluetooth hardware, speakers, screen capture or login behavior, record what you tested using the [field checklist (in Chinese)](FIELD-TEST.zh-CN.md). Get the user’s consent before any test that may use their allowance or change their preferences.
+
+## Before release
+
+- Lead with English in the [project README](README.md), repository description and release notes. Keep the [Simplified Chinese overview](README.zh-CN.md) one click away. Update both languages together when setup or usage changes.
+- Run `git diff --check` and `git diff --cached --check`. Exclude build artifacts, real diagnostic data and third-party installers.
+- The scripts `python3 scripts/make-complete.py` and `python3 scripts/make-exit.py` rebuild the rising completion chime and falling exit chime respectively. If you change either sound, listen to the result and update the audio fingerprints in the packaging script.
+- Run `python3 scripts/source-preview.py` to create `dist/HoldToTask-source-preview.zip` locally from an explicit file list. Update the list whenever you add source files, tests or documentation, then inspect the archive. The script performs limited checks for sensitive data and uploads nothing.
+- In your pull request, describe the visible changes, test commands, actual results, untested cases and how to roll back. Original contributions are released under the project’s [MIT License](LICENSE).
+
+---
+
+<a name="zh-cn"></a>
+
 # 参与 HoldToTask for Skydive
 
-欢迎提交实机兼容性反馈、教程勘误和小范围修复。首次使用请先看[安装教程](docs/INSTALL.zh-CN.md)和[使用指南](docs/USAGE.zh-CN.md)。涉及隐私或安全的问题，请先读[安全说明](SECURITY.md)。
+欢迎提交实机兼容性反馈、教程勘误和小范围修复。首次使用请先看[安装教程](docs/INSTALL.zh-CN.md)和[使用指南](docs/USAGE.zh-CN.md)。涉及隐私或安全的问题，请先读[安全说明](SECURITY.md#zh-cn)。
 
 ## 报告问题
 
@@ -48,6 +112,7 @@ swift scripts/configure-bridge.swift --self-test
 
 ## 发布前检查
 
+- GitHub [项目首页](README.md)、仓库简介和发行说明都先展示英文，在首页保留直达[简体中文](README.zh-CN.md)的入口。安装或用法变动时同步更新中英文教程。
 - 用 `git diff --check` 和 `git diff --cached --check` 检查文本。确保未提交构建产物、真实诊断资料或第三方安装包。
 - `python3 scripts/make-complete.py` 和 `python3 scripts/make-exit.py` 可分别重建上行完成音和下行退出音。若调整音效，请复听并同步更新打包脚本里的音频指纹。
 - `python3 scripts/source-preview.py` 按明确清单生成本地预览包 `dist/HoldToTask-source-preview.zip`。新增源码、测试或文档时同步更新清单并检查压缩包内容。脚本只做有限的敏感信息检查，不会上传。

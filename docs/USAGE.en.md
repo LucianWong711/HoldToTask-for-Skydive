@@ -1,6 +1,6 @@
 # Using HoldToTask for Skydive
 
-[Project home](../README.en.md) · [Installation](INSTALL.en.md) · [中文使用指南](USAGE.zh-CN.md) · [Troubleshooting](#troubleshooting)
+[Project home](../README.md) · [Installation](INSTALL.en.md) · [Key mapping](#bridge-helper) · [Troubleshooting](#troubleshooting) · [中文使用指南](USAGE.zh-CN.md)
 
 **Hold Voice to talk. Release to listen. Press Home when you’re done.** With read-aloud enabled, HoldToTask reads a recognized answer or question once per turn. If you missed a word, tap Menu.
 
@@ -33,6 +33,7 @@ Start with the [installation guide](INSTALL.en.md) if you haven’t paired the R
 
 **Check recovery.** With standby at login enabled, press Home to quit Skydive. The waveform menu may show **Skydive 已退出** (Skydive has quit). Check that **原生语音联调…** (Native voice control) is still selected. Open the Apple menu  and choose **Lock Screen**. Keep your account signed in. Wait five seconds, then unlock your Mac. Wait for standby without touching the remote. Hold Voice once. When connected, say “用计算器算九乘八” (multiply nine by eight in Calculator). Release, check for **72** and press Home to quit. Connecting can use your voice allowance.
 
+<a name="read-aloud"></a>
 ## Try two turns
 
 These Mandarin prompts come from the 0.2.4 RC003 test. Stay by the screen the first time. The test uses Skydive voice allowance.
@@ -49,6 +50,38 @@ In the test, the old caption disappeared when the next turn began. Skydive contr
 - **Silence.** The reader skips unclear, incomplete or potentially sensitive replies. It no longer repeats “需要你查看屏幕” (“Please check the screen”). You may still hear specific voice connection or pause notices.
 
 The overlay reader processes only a verified Skydive window locally after release. It can miss or misread text. Replies over 12 detected lines or 480 characters are skipped. Speech uses a Mandarin voice. People nearby can hear it, and filters can miss private details. Untick **朗读 Skydive 回答和提问** to turn off speech and clear the overlay preference. Review approvals and consequential actions yourself. Menu only replays speech.
+
+<a name="bridge-helper"></a>
+## Set up the remote without F13–F15 keys
+
+Use the optional helper only with the signed **Open Voice Bridge 0.4.0** app and the **RC003 Pro** profile. **It replaces the entire custom button map.** If you want to keep other shortcuts, use an extended keyboard and [map the three keys manually](INSTALL.en.md#bridge). We tested backup and restore in memory only. We haven’t tested a full restore on a real device.
+
+### Preview the mapping
+
+In the bridge, select RC003 Pro and confirm that the voice output is BlackHole 2ch. Quit Skydive, HoldToTask and the bridge, including its menu bar app. If you used a different source folder, adjust the paths below. These two commands preview the settings and run an in-memory check without reading or changing your preferences.
+
+```bash
+swift "$HOME/HoldToTask/scripts/configure-bridge.swift"
+swift "$HOME/HoldToTask/scripts/configure-bridge.swift" --self-test
+```
+
+### Apply and test
+
+Continue only if you want Voice, Home and Menu mapped to F13, F14 and F15, with the ten other buttons disabled. The helper enables custom mapping and disables double-click toggling and the Mac Fn microphone shortcut. Pairing, audio output and login settings stay unchanged.
+
+```bash
+swift "$HOME/HoldToTask/scripts/configure-bridge.swift" --apply
+```
+
+Before making a change, the helper backs up the four affected settings to `~/Library/Application Support/HoldToTask/bridge-0.4.0-rc003.plist`. It stops if a backup already exists. If the configuration already matches, no new backup is created. Reopen the bridge, check the mapping and [test each button](INSTALL.en.md#permissions).
+
+### Restore your previous settings
+
+Keep the same bridge version and remote profile. Quit the bridge again, then run the command below. After a successful restore, the helper removes its backup. If you’ve changed the mapping or switches since setup, the helper refuses to overwrite them. Keep the backup and check your settings manually.
+
+```bash
+swift "$HOME/HoldToTask/scripts/configure-bridge.swift" --restore
+```
 
 ## Troubleshooting
 
@@ -84,4 +117,6 @@ bash "$HOME/HoldToTask/scripts/login-standby.sh" disable
 bash "$HOME/HoldToTask/scripts/login-standby.sh" status
 ```
 
-**Further help in Chinese** · [Setup](INSTALL.zh-CN.md) · [Bridge key mapping](USAGE.zh-CN.md#bridge-helper) · [More diagnostics](USAGE.zh-CN.md#troubleshooting) · [Removal and rollback](USAGE.zh-CN.md#uninstall) · [Privacy](../SECURITY.md)
+[Privacy and security](../SECURITY.md) · [Report a problem](../CONTRIBUTING.md)
+
+**Further help in Chinese** · [Setup](INSTALL.zh-CN.md) · [Bridge key mapping](USAGE.zh-CN.md#bridge-helper) · [More diagnostics](USAGE.zh-CN.md#troubleshooting) · [Removal and rollback](USAGE.zh-CN.md#uninstall)
